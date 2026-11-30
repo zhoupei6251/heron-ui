@@ -136,6 +136,9 @@
                   九宫格
                 </el-button>
                 <el-button size="small" :loading="previewLoading" @click="loadPreview('mp4')">成片</el-button>
+                <el-button v-if="artifact('opening_preview')?.available" size="small" :loading="previewLoading" @click="loadPreview('opening_preview')">
+                  开头试片
+                </el-button>
                 <el-button size="small" link type="primary" @click="handleDownload(artifact('mp4')!)"
                   :disabled="selected.reviewStatus !== 'approved'">
                   正式下载
@@ -147,7 +150,15 @@
                   @loadedmetadata="applyPendingSeek" @timeupdate="updatePlayhead" />
               </div>
               <p v-else class="muted">点上面的按钮加载预览。产物受登录态保护，不能直接拖进播放器。</p>
-              <div v-if="reviewSegments.length" class="segment-review" aria-label="逐段审片">
+              <CreativeVersionPanel
+                v-if="selected.creative"
+                :key="selected.id"
+                :data="selected.creative"
+                :can-seek="!previewLoading && Boolean(artifact('mp4')?.available)"
+                :playhead-ms="previewKind === 'mp4' ? playheadMs : -1"
+                @seek="seekVideo"
+              />
+              <div v-else-if="reviewSegments.length" class="segment-review" aria-label="逐段审片">
                 <h4>逐段审片 <span class="block-hint">点击时间定位，暂停核对画面</span></h4>
                 <p v-if="subtitleLoading" class="muted" role="status">正在读取实际口播字幕…</p>
                 <p v-else-if="subtitleError" class="muted" role="status">{{ subtitleError }}</p>
@@ -264,14 +275,14 @@
                   <el-button
                     v-hasPermi="['heron:newsWork:review']"
                     :loading="reviewing"
-                    :disabled="!fingerprintsConfirmed || !contactSha || !videoSha"
+                    :disabled="!fingerprintsConfirmed || !contactSha || !videoSha || (reviewForm.decision === 'approved' && selected.creative?.mediaPublishEligible === false)"
                     type="primary"
                     @click="handleReview"
                   >
                     {{ reviewForm.decision === 'approved' ? '确认并发布' : '提交驳回' }}
                   </el-button>
                   <span v-if="reviewForm.decision === 'approved'" class="review-hint">
-                    通过后提交发布，平台结果仍需核对
+                    {{ selected.creative?.mediaPublishEligible === false ? '仅供试听：配乐或音效缺少可发布授权记录' : '通过后提交发布，平台结果仍需核对' }}
                   </span>
                 </el-form-item>
               </el-form>
@@ -729,6 +740,7 @@ import type {
 import { TREND_INSUFFICIENT_NOTE, parseTrendReport, trendRows, trendVerdictTagType } from './trend-report';
 import type { TrendReport } from './trend-report';
 import PublishAttemptReview from '../PublishAttemptReview.vue';
+import CreativeVersionPanel from './CreativeVersionPanel.vue';
 import { confirmationMessage, publicationState, publishSourceText } from '../publish-state';
 
 const reviewText: Record<string, string> = { pending: '待审片', approved: '已通过', rejected: '已驳回' };
@@ -1207,14 +1219,15 @@ const applyPendingSeek = () => {
   updatePlayhead();
 };
 
-const seekSegment = async (segment: ReviewSegment) => {
+const seekVideo = async (startMs: number) => {
   const versionId = selected.value?.id;
   if (!previewUrl.value || previewKind.value !== 'mp4') await loadPreview('mp4');
   if (!versionId || selected.value?.id !== versionId || previewKind.value !== 'mp4' || !previewUrl.value) return;
-  pendingSeekMs = segment.startMs;
+  pendingSeekMs = startMs;
   await nextTick();
   applyPendingSeek();
 };
+const seekSegment = (segment: ReviewSegment) => seekVideo(segment.startMs);
 
 const noteSegment = (segment: ReviewSegment) => {
   const marker = `[${segment.label} ${timelineTime(segment.startMs)}—${timelineTime(segment.endMs)}] `;

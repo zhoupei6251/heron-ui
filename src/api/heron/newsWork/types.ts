@@ -61,6 +61,61 @@ export interface NewsEditorialReview {
   reviewedAt?: string;
 }
 
+export interface CreativeShot {
+  shotId: string;
+  startMs: number;
+  endMs: number;
+  narrativePurpose: string;
+  caption: string;
+  evidenceRefs: string[];
+  actions: { timeMs: number; description: string; beatAnchorRef?: string }[];
+  transitionOut: string;
+  recipeRefs: string[];
+  soundCues: { timeMs: number; assetRef: string }[];
+}
+
+interface CreativeArtifact<T> {
+  id: string;
+  body: T;
+}
+
+interface CreativeReview {
+  targetId: string;
+  qualityType: string;
+  verdict: 'PASS' | 'REPAIR' | 'REJECT';
+  score?: number;
+  findings: { code: string; description: string; affectedShotId?: string }[];
+}
+
+export interface CreativeVersion {
+  status: 'CREATION_COMPLETE';
+  mediaPublishEligible: boolean;
+  plan: {
+    direction: { creative: CreativeArtifact<{ hook: string; narrativeStrategy: string; revelation: string; endingIdea: string }> };
+    visual: CreativeArtifact<{
+      artDirection: string;
+      visualMotifs: string[];
+      palette: string;
+      camera: string;
+      motion: string;
+      continuityRules: string;
+    }>;
+    music: CreativeArtifact<{
+      musicAssetId: string;
+      license: string;
+      bpm: number;
+      durationMs: number;
+      sections: { label: string; startMs: number; endMs: number }[];
+    }>;
+    storyboard: CreativeArtifact<{ shots: CreativeShot[] }>;
+  };
+  scenes: CreativeArtifact<{ shotId: string; attempt: number }>[];
+  reviews: CreativeArtifact<CreativeReview>[];
+  /** 整片不合格后的镜头组返工记录；为空表示整片一次通过。 */
+  repairReviews?: CreativeArtifact<CreativeReview>[];
+  finalReview: CreativeArtifact<CreativeReview>;
+}
+
 export interface NewsVideoVersion {
   id: string;
   workId: string;
@@ -78,6 +133,7 @@ export interface NewsVideoVersion {
   qualityReport?: string;
   /** 内容属性补充（标题钩子类型、开头结构）的 JSON 字符串；取不到就是没有。 */
   contentProfile?: string;
+  creative?: CreativeVersion;
   /** 冻结输入快照；列表接口不下发（一条含整篇正文），单版本详情才有。 */
   inputSnapshot?: string;
   durationMs?: number;
