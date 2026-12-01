@@ -13,6 +13,7 @@
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
           <el-form-item label="业务线" prop="bizType">
             <el-select v-model="queryParams.bizType" placeholder="全部业务线" clearable class="w-180">
+              <el-option label="Vibe 知识视频" value="vibe_video" />
               <el-option label="文稿解说" value="news_explainer" />
               <el-option label="数据看板" value="data_board" />
               <el-option label="趋势洞察" value="trend_insight" />

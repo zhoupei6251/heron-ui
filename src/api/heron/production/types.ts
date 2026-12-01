@@ -3,6 +3,7 @@ export type ProductionBizType =
   | 'data_board'
   | 'trend_insight'
   | 'knowledge_explainer'
+  | 'vibe_video'
   | 'music_video';
 
 export type ProductionStatus = 'queued' | 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled';

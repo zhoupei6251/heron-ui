@@ -70,6 +70,7 @@ export interface CreativeShot {
   evidenceRefs: string[];
   actions: { timeMs: number; description: string; beatAnchorRef?: string }[];
   transitionOut: string;
+  world?: string;
   recipeRefs: string[];
   soundCues: { timeMs: number; assetRef: string }[];
 }
@@ -85,6 +86,9 @@ interface CreativeReview {
   verdict: 'PASS' | 'REPAIR' | 'REJECT';
   score?: number;
   findings: { code: string; description: string; affectedShotId?: string }[];
+  repairTargets?: string[];
+  samples?: { shotId: string; atMs: number }[];
+  dimensions?: Partial<Record<'visualEvent' | 'composition' | 'continuity' | 'pacing', number>>;
 }
 
 export interface CreativeVersion {
@@ -99,6 +103,7 @@ export interface CreativeVersion {
       camera: string;
       motion: string;
       continuityRules: string;
+      worlds?: { id: string; name: string; palette: string; lighting: string; material: string; mood: string }[];
     }>;
     music: CreativeArtifact<{
       musicAssetId: string;
@@ -107,9 +112,9 @@ export interface CreativeVersion {
       durationMs: number;
       sections: { label: string; startMs: number; endMs: number }[];
     }>;
-    storyboard: CreativeArtifact<{ shots: CreativeShot[] }>;
+    storyboard: CreativeArtifact<{ shots: CreativeShot[]; videoSpec?: { audioMode: 'NO_VOICE' | 'VOICE' } }>;
   };
-  scenes: CreativeArtifact<{ shotId: string; attempt: number }>[];
+  scenes: CreativeArtifact<{ shotId: string; attempt: number; implementationType?: string; componentIds?: string[] }>[];
   reviews: CreativeArtifact<CreativeReview>[];
   /** 整片不合格后的镜头组返工记录；为空表示整片一次通过。 */
   repairReviews?: CreativeArtifact<CreativeReview>[];

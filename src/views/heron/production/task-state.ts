@@ -26,5 +26,6 @@ export const productionBizText: Record<string, string> = {
   data_board: '数据看板',
   trend_insight: '趋势洞察',
   knowledge_explainer: '知识解释',
+  vibe_video: 'Vibe 知识视频',
   music_video: '音乐视频'
 };
