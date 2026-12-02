@@ -68,8 +68,15 @@
 
       <el-table v-loading="loading" border :data="tasks">
         <el-table-column label="任务 ID" prop="taskId" min-width="180" show-overflow-tooltip />
-        <el-table-column label="执行队列" width="110">
-          <template #default="{ row }">{{ productionBizText[row.bizType] || row.bizType }}</template>
+        <el-table-column label="执行队列" min-width="130">
+          <template #default="{ row }">
+            <span class="queue-cell">
+              <span>{{ productionBizText[row.bizType] || row.bizType }}</span>
+              <el-tag v-if="row.evidenceSource" size="small" type="info" class="evidence-tag">
+                {{ evidenceSourceText(row.evidenceSource) }}
+              </el-tag>
+            </span>
+          </template>
         </el-table-column>
         <el-table-column label="对象 ID" prop="bizId" width="160" show-overflow-tooltip />
         <el-table-column label="状态" width="100">
@@ -138,6 +145,9 @@
             <el-descriptions-item label="任务 ID">{{ detail.id }}</el-descriptions-item>
             <el-descriptions-item label="执行队列">
               {{ productionBizText[detail.bizType] || detail.bizType }}
+            </el-descriptions-item>
+            <el-descriptions-item label="证据来源">
+              {{ detail.evidenceSource ? evidenceSourceText(detail.evidenceSource) : '-' }}
             </el-descriptions-item>
             <el-descriptions-item label="对象 ID">{{ detail.bizId }}</el-descriptions-item>
             <el-descriptions-item label="状态">
@@ -217,6 +227,7 @@ import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
+import { bucketText } from '../analytics/buckets';
 import { utcText } from '../heron-time';
 import { isProductionActive, productionBizText, productionStatusTag, productionStatusText } from './task-state';
 
@@ -411,6 +422,8 @@ const handleCancel = async (row: ProductionTask) => {
 
 const tokenText = (value?: number | null) => (value === null || value === undefined ? '未知' : value);
 
+const evidenceSourceText = (source: string) => bucketText('kind', source);
+
 /** 产物 kind 的中文名；未登记的保持原值，方便排查。 */
 const fileKindText: Record<string, string> = {
   mp4: '成片',
@@ -479,6 +492,17 @@ onBeforeUnmount(deactivate);
 .detail-heading {
   margin: 20px 0 8px;
   font-size: 14px;
+}
+
+.queue-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.evidence-tag {
+  vertical-align: middle;
 }
 
 .progress-cell {

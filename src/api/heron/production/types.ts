@@ -58,6 +58,8 @@ export interface ProductionTask {
   steps?: ProductionStep[];
   usage?: ProductionUsage[];
   artifacts?: ProductionFile[];
+  /** 证据来源：冻结快照 kind；music_video 为空 */
+  evidenceSource?: string;
 }
 
 /** 生成受理回执：任务已入队，产物与状态由任务中心跟踪。 */
