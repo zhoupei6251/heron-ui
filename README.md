@@ -1,8 +1,8 @@
 # Heron Console
 
-> Heron 的内容生产、审核、发布与原型交付控制台。
+> Heron 的内容生产、审核与发布控制台。
 
-Heron Console 是 [Heron 后端](https://github.com/zhoupei6251/heron) 的配套前端，基于 plus-ui 6.1.0 构建。它保留若依的登录、角色、菜单、审计、监控和工作流能力，同时提供新闻视频生产线和原型工坊的完整操作界面。
+Heron Console 是 [Heron 后端](https://github.com/zhoupei6251/heron) 的配套前端，基于 plus-ui 6.1.0 构建。它保留若依的登录、角色、菜单、审计、监控和工作流能力，同时提供 Vibe 知识视频生产线的完整操作界面。
 
 本文以当前源码为准。业务菜单由后端动态下发，页面能否访问取决于菜单种子、角色和按钮权限。
 
@@ -15,10 +15,9 @@ Heron Console 是 [Heron 后端](https://github.com/zhoupei6251/heron) 的配套
 | 生产与审片 | 生产任务、能力检查、审片队列、质量报告、抽帧回看 | `src/views/heron/production`、`src/views/heron/review` |
 | 发布与表现 | 发布记录、发布尝试核对、内容表现、反馈与建议 | `src/views/heron/publish`、`src/views/heron/analytics` |
 | 生产资料 | 数据集、视频模板 | `src/views/heron/asset/dataset`、`src/views/heron/asset/template` |
-| 原型工坊 | 原型项目、版本、审核、原生验证与交付 | `src/views/heron/proto` |
 | 研究与决策 | 研究任务、内容决策、策略假设与成本 | `src/views/heron/research`、`src/views/heron/decision` |
 
-新闻线覆盖“热点 → 候选 → 认领 → 写稿 → 生成 → 审片 → 确认 → 发布回执”的操作链路。原型线覆盖“需求 → 生成 → 审核 → Axure 原生验证 → 交付”的版本流程。
+新闻线覆盖“热点 → 候选 → 认领 → 写稿 → 生成 → 审片 → 确认 → 发布回执”的操作链路。
 
 ## 技术栈
 
@@ -110,7 +109,7 @@ pnpm dev
 heron-ui/
 ├── src/
 │   ├── api/heron/                  # 业务接口与类型
-│   ├── views/heron/                # 新闻、生产、审片、发布、原型、研究等页面
+│   ├── views/heron/                # 新闻、生产、审片、发布、研究等页面
 │   ├── components/                 # 公共组件与 Heron 健康条
 │   ├── hooks/                      # loading、表单、搜索、表格选择等 hooks
 │   ├── layout/                     # 布局、导航、TagsView、设置抽屉
@@ -151,7 +150,6 @@ heron-ui/
 - 页面和 API 已存在，不代表后端生产流水线、采集白名单或发布凭据已经开启。
 - 新闻发布默认使用 `sandbox` 回执；切换到 `douyin-cli` 需要本机命令和账号，作品链接可能需要人工补录。
 - 内容表现依赖人工回填或平台凭据；样本不足时页面不输出方向性结论。
-- 原型生成成功后仍必须经过人工审核和 Axure 原生验证，系统不把“生成成功”等同于“可交付”。
 - 审片页对缺失或损坏产物显示受限状态，不用占位内容冒充真实结果。
 - 产品是单租户自部署，不包含多租户、套餐、计费或第二套 RBAC。
 
