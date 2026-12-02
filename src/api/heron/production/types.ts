@@ -45,6 +45,8 @@ export interface ProductionUsage {
 export interface ProductionTask {
   id: string;
   bizType: ProductionBizType;
+  /** 执行队列，与 bizType 同值 */
+  workerQueue?: ProductionBizType;
   bizId: string;
   versionId?: string;
   status: ProductionStatus;
