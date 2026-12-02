@@ -64,7 +64,7 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column label="内容线" width="100">
+        <el-table-column label="证据来源" width="100">
           <template #default="{ row }">{{ bizLineText[row.bizLine] || row.bizLine }}</template>
         </el-table-column>
         <el-table-column label="时长" width="80" align="right">
@@ -132,10 +132,11 @@ const reservingId = ref('');
 const queryParams = ref<PublishInventoryQuery>({ pageNum: 1, pageSize: 10, curationStatus: 'eligible' });
 
 const bizLineText: Record<string, string> = {
-  news_explainer: '文稿解说',
-  data_board: '数据看板',
-  trend_insight: '趋势洞察',
-  knowledge_explainer: '知识解释',
+  news_explainer: '新闻证据',
+  data_board: '数据证据',
+  trend_insight: '趋势证据',
+  knowledge_explainer: '知识证据',
+  vibe_video: 'Vibe 知识视频',
   music_video: '音乐视频'
 };
 const curationText: Record<string, string> = {

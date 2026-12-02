@@ -66,7 +66,7 @@ describe('质量报告的解析层', () => {
     expect(parseEditorialReview(undefined)).toBeNull();
   });
 
-  it('数据看板线稿件读出标题、分段与事实占位符', () => {
+  it('数据证据稿件读出标题、分段与事实占位符', () => {
     const script = JSON.stringify({
       dataset_sha256: 'a'.repeat(64),
       source_key: 'gold',
@@ -89,7 +89,7 @@ describe('质量报告的解析层', () => {
     expect(report?.sourceUrl).toBeUndefined();
   });
 
-  it('解说线 v2 稿的画面说明随场景读出', () => {
+  it('新闻证据 v2 稿的画面说明随场景读出', () => {
     const script = JSON.stringify({
       source_url: 'https://example.com/a',
       fetched_at: '2026-11-19T00:00:00Z',

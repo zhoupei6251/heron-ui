@@ -21,11 +21,12 @@ export const productionStatusTag: Record<ProductionStatus, 'primary' | 'success'
   cancelled: 'info'
 };
 
+/** 执行队列 / 证据来源展示文案；API 枚举值不变。 */
 export const productionBizText: Record<string, string> = {
-  news_explainer: '文稿解说',
-  data_board: '数据看板',
-  trend_insight: '趋势洞察',
-  knowledge_explainer: '知识解释',
+  news_explainer: '新闻证据',
+  data_board: '数据证据',
+  trend_insight: '趋势证据',
+  knowledge_explainer: '知识证据',
   vibe_video: 'Vibe 知识视频',
   music_video: '音乐视频'
 };

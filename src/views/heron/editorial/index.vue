@@ -12,10 +12,10 @@
             unlink-panels
             @change="handleQuery"
           />
-          <el-select v-model="queryParams.selectedLine" placeholder="全部线路" clearable class="w-[150px]" @change="handleQuery">
-            <el-option label="数据看板" value="DATA_BOARD" />
-            <el-option label="新闻解说" value="NEWS_EXPLAINER" />
-            <el-option label="趋势洞察" value="TREND_INSIGHT" />
+          <el-select v-model="queryParams.selectedLine" placeholder="全部证据来源" clearable class="w-[150px]" @change="handleQuery">
+            <el-option label="数据证据" value="DATA_BOARD" />
+            <el-option label="新闻证据" value="NEWS_EXPLAINER" />
+            <el-option label="趋势证据" value="TREND_INSIGHT" />
             <el-option label="今天不发" value="NO_PUBLISH" />
           </el-select>
           <el-select v-model="queryParams.status" placeholder="全部状态" clearable class="w-[130px]" @change="handleQuery">
@@ -27,8 +27,8 @@
         <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
       </div>
       <p class="toolbar-hint">
-        每一行是一次定时运行。它记录总编辑当时看到的两条线候选、选了哪条线、为什么，
-        以及最后产出了哪条作品——不是任务日志，是决策记录。
+        每一行是一次定时运行。它记录总编辑当时看到的各证据来源候选、选了哪类证据、为什么，
+        以及最后产出了哪件作品——不是任务日志，是决策记录。
       </p>
     </el-card>
 
@@ -107,7 +107,7 @@
           />
 
           <section v-if="selection" class="detail-block">
-            <h3 class="block-title">线内编辑的选择</h3>
+            <h3 class="block-title">来源内编辑的选择</h3>
             <dl class="kv">
               <dt>候选</dt>
               <dd class="mono">{{ selection.candidateId ?? '—' }}</dd>
@@ -126,7 +126,7 @@
             type="info"
             :closable="false"
             show-icon
-            title="这一版没有线内编辑记录"
+            title="这一版没有来源内编辑记录"
             description="选择记录从决策链接通之后才开始落盘，更早的版本只有总编辑那一段。"
           />
 
@@ -292,13 +292,13 @@ const { showSearch } = useSearchToggle();
 const queryParams = ref<EditorialRunQuery>({ pageNum: 1, pageSize: 20, status: undefined, selectedLine: undefined });
 
 const lineText = (line?: string) => {
-  if (line === 'DATA_BOARD') return '数据看板';
-  if (line === 'NEWS_EXPLAINER') return '新闻解说';
-  if (line === 'TREND_INSIGHT') return '趋势洞察';
+  if (line === 'DATA_BOARD') return '数据证据';
+  if (line === 'NEWS_EXPLAINER') return '新闻证据';
+  if (line === 'TREND_INSIGHT') return '趋势证据';
   if (line === 'NO_PUBLISH') return '今天不发';
   return line || '未决策';
 };
-/** 趋势洞察用 danger，与看板的 success、新闻解说的 warning 分开，不和任何一条线撞色。 */
+/** 趋势证据用 danger，与数据证据的 success、新闻证据的 warning 分开，标签色不混用。 */
 const lineTag = (line?: string) => {
   if (line === 'DATA_BOARD') return 'success';
   if (line === 'NEWS_EXPLAINER') return 'warning';

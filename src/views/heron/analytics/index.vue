@@ -329,7 +329,7 @@
       <ul class="note-list">
         <li>
           <strong>能回答</strong>
-          ：某一类内容（模板、生产线、叙事角度、栏目、图表类型、时长、发布日、机会信号）的相对表现，
+          ：某一类内容（模板、证据来源、叙事角度、栏目、图表类型、时长、发布日、机会信号）的相对表现，
           以及这个结论能说到什么程度——样本够不够、稳不稳。
         </li>
         <li>
@@ -369,7 +369,7 @@ import { extractErrorMessage } from '@/utils/request';
 import { bucketText } from './buckets';
 
 const tabs: { key: InsightDimension; label: string; bucket: string }[] = [
-  { key: 'line', label: '按生产线', bucket: '生产线' },
+  { key: 'line', label: '按证据来源', bucket: '证据来源' },
   { key: 'angle', label: '按叙事角度', bucket: '叙事角度' },
   { key: 'source', label: '按来源', bucket: '来源' },
   { key: 'column', label: '按栏目', bucket: '栏目' },

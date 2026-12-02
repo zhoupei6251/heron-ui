@@ -11,13 +11,13 @@
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="业务线" prop="bizType">
-            <el-select v-model="queryParams.bizType" placeholder="全部业务线" clearable class="w-180">
+          <el-form-item label="执行队列" prop="bizType">
+            <el-select v-model="queryParams.bizType" placeholder="全部执行队列" clearable class="w-180">
               <el-option label="Vibe 知识视频" value="vibe_video" />
-              <el-option label="文稿解说" value="news_explainer" />
-              <el-option label="数据看板" value="data_board" />
-              <el-option label="趋势洞察" value="trend_insight" />
-              <el-option label="知识解释" value="knowledge_explainer" />
+              <el-option label="新闻证据" value="news_explainer" />
+              <el-option label="数据证据" value="data_board" />
+              <el-option label="趋势证据" value="trend_insight" />
+              <el-option label="知识证据" value="knowledge_explainer" />
               <el-option label="音乐视频" value="music_video" />
             </el-select>
           </el-form-item>
@@ -68,7 +68,7 @@
 
       <el-table v-loading="loading" border :data="tasks">
         <el-table-column label="任务 ID" prop="taskId" min-width="180" show-overflow-tooltip />
-        <el-table-column label="业务线" width="110">
+        <el-table-column label="执行队列" width="110">
           <template #default="{ row }">{{ productionBizText[row.bizType] || row.bizType }}</template>
         </el-table-column>
         <el-table-column label="对象 ID" prop="bizId" width="160" show-overflow-tooltip />
@@ -136,7 +136,7 @@
         <template v-if="detail">
           <el-descriptions :column="2" border>
             <el-descriptions-item label="任务 ID">{{ detail.id }}</el-descriptions-item>
-            <el-descriptions-item label="业务线">
+            <el-descriptions-item label="执行队列">
               {{ productionBizText[detail.bizType] || detail.bizType }}
             </el-descriptions-item>
             <el-descriptions-item label="对象 ID">{{ detail.bizId }}</el-descriptions-item>
@@ -243,7 +243,7 @@ const capabilityReasons = computed(() => {
   if (!capabilities.value) {
     return [];
   }
-  return ([['news', '视频线'], ['musicVideo', '音乐视频线']] as const).flatMap(([key, label]) => {
+  return ([['news', 'Vibe 视频队列'], ['musicVideo', '音乐视频队列']] as const).flatMap(([key, label]) => {
     const capability = capabilities.value?.[key];
     if (!capability || capability.available || !capability.reasons?.length) {
       return [];

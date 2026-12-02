@@ -6,7 +6,7 @@ import type { NewsEditorialReview } from '@/api/heron/newsWork/types';
  * 三份来源都是后端落库的 JSON 字符串：
  * - checks：十道生成闸的实测报告，每道闸带 measured（数值或布尔）。
  * - editorialReview：AI 审稿记录，后端 EditorialReviewer.Verdict#toRecord 的形状。
- * - script：成片实际用的稿件，两条线形状不同但共用 title/scenes/closing/source_name。
+ * - script：成片实际用的稿件，不同证据来源字段形状不同但共用 title/scenes/closing/source_name。
  *
  * 解析失败只说明这条记录异常，不能让整页崩掉，所以每个解析器都返回空值而不是抛错。
  */
@@ -31,7 +31,7 @@ export interface ScriptSceneReport {
   body: string;
   durationS?: number;
   sceneType?: string;
-  /** 解说线 v2 稿的画面说明；数据看板线没有落库对应字段。 */
+  /** 新闻证据 v2 稿的画面说明；数据证据没有落库对应字段。 */
   visualLayout?: string;
   visualMotion?: string;
   visualAssets?: number;
@@ -43,9 +43,9 @@ export interface ScriptReport {
   title?: string;
   closing?: string;
   sourceName?: string;
-  /** 解说线的出处链接。 */
+  /** 新闻证据的出处链接。 */
   sourceUrl?: string;
-  /** 数据看板线的选源键。 */
+  /** 数据证据的选源键。 */
   sourceKey?: string;
   datasetSha?: string;
   bodySha?: string;
@@ -69,8 +69,8 @@ export const PENDING_REPORT_FIELDS: { label: string; note: string }[] = [
     note: '后端未提供该字段：标题生成时选定的钩子类型没有随稿落库，只有成稿标题本身。'
   },
   {
-    label: '画面重点（数据看板线）',
-    note: '后端未提供该字段：画面重点在渲染期算出来就丢，没有落库；解说线的场景类型与版式另见上表。'
+    label: '画面重点（数据证据）',
+    note: '后端未提供该字段：画面重点在渲染期算出来就丢，没有落库；新闻证据的场景类型与版式另见上表。'
   },
   {
     label: '是否建议发布',
@@ -153,9 +153,9 @@ export function parseEditorialReview(raw?: string): NewsEditorialReview | null {
 }
 
 /**
- * 解析成片实际用的稿件。两条线字段名不同（解说线 source_url/body_sha256，
- * 数据看板线 dataset_sha256/source_key/chart），但 title/scenes/closing/source_name 共用，
- * 所以一个解析器够用；缺席的字段留空，不拿另一条线的名字硬凑。
+ * 解析成片实际用的稿件。不同证据来源字段名不同（新闻证据 source_url/body_sha256，
+ * 数据证据 dataset_sha256/source_key/chart），但 title/scenes/closing/source_name 共用，
+ * 所以一个解析器够用；缺席的字段留空，不拿另一来源的字段名硬凑。
  */
 export function parseScriptReport(script?: string): ScriptReport | null {
   if (!script) return null;
