@@ -25,9 +25,9 @@
         <el-table-column label="准备时间" width="180"><template #default="{ row }">{{ timeText(row.preparedAt) }}</template></el-table-column>
         <el-table-column label="操作" width="280" align="center">
           <template #default="{ row }">
-            <el-button v-if="row.status === 'PREPARED'" v-hasPermi="['heron:articlePublish:submit']" link type="primary" @click="submit(row)">提交</el-button>
-            <el-button v-if="['UNKNOWN','SUBMITTING'].includes(row.status)" v-hasPermi="['heron:articlePublish:reconcile']" link type="primary" @click="reconcile(row)">对账</el-button>
-            <el-button v-if="['UNKNOWN','SUBMITTING','FAILED','RECONCILING'].includes(row.status)" v-hasPermi="['heron:articlePublish:resolve']" link type="warning" @click="openResolve(row)">人工处置</el-button>
+            <el-button v-if="row.status === 'PREPARED'" v-hasPermi="['heron:articlePublish:submit']" link type="primary" @click="submit(row as PublishAttempt)">提交</el-button>
+            <el-button v-if="['UNKNOWN','SUBMITTING'].includes(row.status)" v-hasPermi="['heron:articlePublish:reconcile']" link type="primary" @click="reconcile(row as PublishAttempt)">对账</el-button>
+            <el-button v-if="['UNKNOWN','SUBMITTING','FAILED','RECONCILING'].includes(row.status)" v-hasPermi="['heron:articlePublish:resolve']" link type="warning" @click="openResolve(row as PublishAttempt)">人工处置</el-button>
           </template>
         </el-table-column>
       </el-table>

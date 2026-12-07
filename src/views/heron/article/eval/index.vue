@@ -26,7 +26,7 @@
         <el-table-column prop="v2VersionId" label="V2 版本" width="190" />
         <el-table-column prop="blindLabel" label="结论" width="110" />
         <el-table-column prop="status" label="状态" width="110" />
-        <el-table-column label="操作" width="140"><template #default="{ row }"><el-button v-hasPermi="['heron:articleEval:label']" link type="primary" @click="openLabel(row)">盲评</el-button></template></el-table-column>
+        <el-table-column label="操作" width="140"><template #default="{ row }"><el-button v-hasPermi="['heron:articleEval:label']" link type="primary" @click="openLabel(row as EvalCase)">盲评</el-button></template></el-table-column>
       </el-table>
     </el-card>
 

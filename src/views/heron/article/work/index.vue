@@ -28,9 +28,9 @@
         <el-table-column label="更新时间" width="180"><template #default="{ row }">{{ timeText(row.updateTime) }}</template></el-table-column>
         <el-table-column label="操作" width="260" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openRuns(row)">运行</el-button>
-            <el-button link type="primary" @click="openVersions(row)">版本</el-button>
-            <el-button v-hasPermi="['heron:articleProject:generate']" link type="primary" @click="openCreateRun(row)">发起 Run</el-button>
+            <el-button link type="primary" @click="openRuns(row as ArticleProject)">运行</el-button>
+            <el-button link type="primary" @click="openVersions(row as ArticleProject)">版本</el-button>
+            <el-button v-hasPermi="['heron:articleProject:generate']" link type="primary" @click="openCreateRun(row as ArticleProject)">发起 Run</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -57,8 +57,8 @@
         <el-table-column label="输入哈希" min-width="180"><template #default="{ row }"><span class="mono">{{ short(row.inputHash) }}</span></template></el-table-column>
         <el-table-column label="操作" width="260">
           <template #default="{ row }">
-            <el-button link type="primary" @click="loadRun(row)">任务</el-button>
-            <el-button v-hasPermi="['heron:articleProject:edit']" link type="danger" @click="cancelRun(row)">取消</el-button>
+            <el-button link type="primary" @click="loadRun(row as ArticleRun)">任务</el-button>
+            <el-button v-hasPermi="['heron:articleProject:edit']" link type="danger" @click="cancelRun(row as ArticleRun)">取消</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -71,8 +71,8 @@
           <el-table-column label="错误" min-width="180"><template #default="{ row }">{{ row.errorReason || row.errorCode || '-' }}</template></el-table-column>
           <el-table-column label="操作" width="180">
             <template #default="{ row }">
-              <el-button v-if="row.status !== 'SUCCEEDED'" v-hasPermi="['heron:articleProject:edit']" link type="primary" @click="complete(row)">完成阶段</el-button>
-              <el-button v-hasPermi="['heron:articleProject:edit']" link type="warning" @click="retry(row)">重试</el-button>
+              <el-button v-if="row.status !== 'SUCCEEDED'" v-hasPermi="['heron:articleProject:edit']" link type="primary" @click="complete(row as ArticleTask)">完成阶段</el-button>
+              <el-button v-hasPermi="['heron:articleProject:edit']" link type="warning" @click="retry(row as ArticleTask)">重试</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -106,7 +106,7 @@ import {
   cancelArticleRun, completeArticleStage, createArticleProject, createArticleRun, getArticleRun,
   listArticleProjects, listArticleRuns, listArticleVersions, retryArticleTask
 } from '@/api/heron/article';
-import type { ArticlePageQuery, ArticleProject, ArticleRun, ArticleRunView, ArticleVersion } from '@/api/heron/article/types';
+import type { ArticlePageQuery, ArticleProject, ArticleRun, ArticleRunView, ArticleTask, ArticleVersion } from '@/api/heron/article/types';
 import { utcText } from '../../heron-time';
 import modal from '@/plugins/modal';
 

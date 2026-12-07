@@ -20,7 +20,7 @@
       <template v-else>
         <div class="summary-grid">
           <el-card shadow="never"><div class="label">版本</div><div class="value">v{{ version.versionNo }}</div><div class="muted mono">{{ short(version.contentSha256) }}</div></el-card>
-          <el-card shadow="never"><div class="label">QualityDecision</div><div class="value">{{ decision?.finalStatus || '-' }}</div><div class="muted">可发布：{{ decision?.publishAllowed ? '是' : '否' }}</div></el-card>
+          <el-card shadow="never"><div class="label">QualityDecision</div><div class="value">{{ decision?.finalStatus || '-' }}</div><div class="muted">可发布：{{ decision?.publishAllowed ? '是' : '否' }} · 门禁 {{ decision?.publishGateMode || 'LEGACY' }}</div></el-card>
           <el-card shadow="never"><div class="label">确定性门禁</div><div class="value">{{ decision?.deterministic || '-' }}</div><div class="muted">事实 {{ decision?.fact || '-' }} · 编辑 {{ decision?.editorial || '-' }}</div></el-card>
           <el-card shadow="never"><div class="label">传播校准</div><div class="value">{{ decision?.propagation || '-' }}</div><div class="muted">未校准，不宣称严格 A/B</div></el-card>
         </div>
@@ -77,7 +77,7 @@
               <el-table-column prop="assetId" label="素材" width="130" />
               <el-table-column prop="rightsStatus" label="许可" width="140" />
               <el-table-column prop="status" label="状态" width="110" />
-              <el-table-column label="操作" width="140"><template #default="{ row }"><el-button v-hasPermi="['heron:articleProject:edit']" link type="primary" @click="openVisual(row)">替换素材</el-button></template></el-table-column>
+              <el-table-column label="操作" width="140"><template #default="{ row }"><el-button v-hasPermi="['heron:articleProject:edit']" link type="primary" @click="openVisual(row as ArticleVisual)">替换素材</el-button></template></el-table-column>
             </el-table>
           </el-tab-pane>
 
@@ -108,6 +108,11 @@
       <el-form :model="visualForm" label-width="90px">
         <el-form-item label="素材 ID"><el-input v-model="visualForm.assetId" placeholder="留空表示该槽位不放图" /></el-form-item>
         <el-form-item label="说明"><el-input v-model="visualForm.caption" /></el-form-item>
+        <el-form-item label="许可状态">
+          <el-select v-model="visualForm.rightsStatus" clearable placeholder="留空读取资产元数据">
+            <el-option v-for="r in ['ALLOWED','LICENSED','OWNED','PUBLIC_DOMAIN','AUTHORIZED','UNKNOWN']" :key="r" :label="r" :value="r" />
+          </el-select>
+        </el-form-item>
       </el-form>
       <template #footer><el-button @click="visualVisible = false">取消</el-button><el-button type="primary" @click="submitVisual">保存</el-button></template>
     </el-dialog>
@@ -142,7 +147,7 @@ const versionId = ref<string | number>('');
 const tab = ref('evidence');
 const articleText = ref('');
 const visualVisible = ref(false);
-const visualForm = reactive<Record<string, any>>({ slotId: '', assetId: '', caption: '' });
+const visualForm = reactive<Record<string, any>>({ slotId: '', assetId: '', caption: '', rightsStatus: '' });
 const reviewForm = reactive<Record<string, any>>({ reviewType: 'FACT', decision: 'PASS', reviewerIdentity: '', independent: true, issuesText: '{}' });
 const voiceForm = reactive<Record<string, any>>({ accountId: '', version: 'v1', rulesText: '{"prompt":""}' });
 
@@ -203,11 +208,14 @@ const openVisual = (row: ArticleVisual) => {
   visualForm.slotId = row.slotId;
   visualForm.assetId = row.assetId || '';
   visualForm.caption = '';
+  visualForm.rightsStatus = row.rightsStatus && row.rightsStatus !== 'UNKNOWN' ? row.rightsStatus : '';
   visualVisible.value = true;
 };
 
 const submitVisual = async () => {
-  await replaceArticleVisual(versionId.value, visualForm.slotId, { assetId: visualForm.assetId, caption: visualForm.caption });
+  await replaceArticleVisual(versionId.value, visualForm.slotId, {
+    assetId: visualForm.assetId, caption: visualForm.caption, rightsStatus: visualForm.rightsStatus || undefined
+  });
   visualVisible.value = false;
   modal.msgSuccess('视觉槽位已替换');
   await loadVersionData();

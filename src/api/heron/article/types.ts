@@ -117,6 +117,10 @@ export interface QualityDecision {
   publishAllowed: boolean;
   propagationUncalibrated: boolean;
   allReviewersIndependent: boolean;
+  /** LEGACY / SHADOW / ENFORCE；旧后端可空。 */
+  publishGateMode?: string;
+  /** SHADOW 下“若 ENFORCE 会被挡住”，不影响当前发布。 */
+  shadowBlocked?: boolean;
 }
 
 export interface ArticleReview {

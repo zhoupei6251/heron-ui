@@ -19,6 +19,7 @@
               <el-option label="趋势证据" value="trend_insight" />
               <el-option label="知识证据" value="knowledge_explainer" />
               <el-option label="音乐视频" value="music_video" />
+              <el-option label="图文 V3 共享执行" value="article_v3" />
             </el-select>
           </el-form-item>
           <el-form-item label="状态" prop="status">
@@ -110,8 +111,7 @@
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row as ProductionTask)">详情</el-button>
             <el-dropdown
-              v-if="isProductionActive(row.status)"
-              v-hasPermi="['heron:production:cancel']"
+              v-if="isProductionActive(row.status) && canCancel"
               trigger="click"
               @command="() => handleCancel(row as ProductionTask)"
             >
@@ -150,6 +150,7 @@
               {{ detail.evidenceSource ? evidenceSourceText(detail.evidenceSource) : '-' }}
             </el-descriptions-item>
             <el-descriptions-item label="对象 ID">{{ detail.bizId }}</el-descriptions-item>
+            <el-descriptions-item label="项目类型">{{ detail.projectType || (detail.bizType === 'article_v3' ? 'ARTICLE' : 'VIDEO') }}</el-descriptions-item>
             <el-descriptions-item label="状态">
               {{ productionStatusText[detail.status] || detail.status }}
             </el-descriptions-item>
@@ -169,24 +170,48 @@
             class="mt-4"
           />
 
-          <h4 class="detail-heading">阶段</h4>
-          <el-table :data="detail.steps || []" border size="small">
-            <el-table-column label="阶段" prop="stage" width="110" />
-            <el-table-column label="状态" prop="status" width="90" />
-            <el-table-column label="开始" width="160">
-              <template #default="{ row }">{{ utcText(row.startedAt) }}</template>
-            </el-table-column>
-            <el-table-column label="结束" width="160">
-              <template #default="{ row }">{{ utcText(row.finishedAt) }}</template>
-            </el-table-column>
-            <el-table-column label="错误" prop="errorReason" show-overflow-tooltip />
-            <el-table-column label="证据" min-width="120" show-overflow-tooltip>
-              <template #default="{ row }">{{ evidenceText(row.evidence) }}</template>
-            </el-table-column>
-            <template #empty>
-              <el-empty description="暂无阶段记录" :image-size="60" />
-            </template>
-          </el-table>
+          <template v-if="detail.runTasks && detail.runTasks.length">
+            <h4 class="detail-heading">共享 DAG 子任务</h4>
+            <el-table :data="detail.runTasks" border size="small">
+              <el-table-column label="节点" prop="nodeKey" min-width="150" />
+              <el-table-column label="状态" prop="status" width="100" />
+              <el-table-column label="尝试" width="70" align="right">
+                <template #default="{ row }">{{ row.attemptCount ?? 0 }}/{{ row.maxAttempts ?? '-' }}</template>
+              </el-table-column>
+              <el-table-column label="输入哈希" width="150">
+                <template #default="{ row }"><span class="mono">{{ shortHash(row.inputHash) }}</span></template>
+              </el-table-column>
+              <el-table-column label="输出哈希" width="150">
+                <template #default="{ row }"><span class="mono">{{ shortHash(row.outputHash) }}</span></template>
+              </el-table-column>
+              <el-table-column label="错误" prop="errorCode" width="150" show-overflow-tooltip />
+              <el-table-column label="操作" width="90" fixed="right">
+                <template #default="{ row }">
+                  <el-button v-if="row.retryable && canRetry" link type="primary" @click="retryNode(row as { id: string })">重试</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </template>
+          <template v-else>
+            <h4 class="detail-heading">阶段</h4>
+            <el-table :data="detail.steps || []" border size="small">
+              <el-table-column label="阶段" prop="stage" width="110" />
+              <el-table-column label="状态" prop="status" width="90" />
+              <el-table-column label="开始" width="160">
+                <template #default="{ row }">{{ utcText(row.startedAt) }}</template>
+              </el-table-column>
+              <el-table-column label="结束" width="160">
+                <template #default="{ row }">{{ utcText(row.finishedAt) }}</template>
+              </el-table-column>
+              <el-table-column label="错误" prop="errorReason" show-overflow-tooltip />
+              <el-table-column label="证据" min-width="120" show-overflow-tooltip>
+                <template #default="{ row }">{{ evidenceText(row.evidence) }}</template>
+              </el-table-column>
+              <template #empty>
+                <el-empty description="暂无阶段记录" :image-size="60" />
+              </template>
+            </el-table>
+          </template>
 
           <h4 class="detail-heading">外部用量</h4>
           <el-table :data="detail.usage || []" border size="small">
@@ -221,6 +246,7 @@ import type {
   ProductionTaskQuery
 } from '@/api/heron/production/types';
 import { cancelProduction, getProduction, getProductionCapabilities, listProduction } from '@/api/heron/production';
+import { retryRunTask } from '@/api/heron/execution';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useDialogState } from '@/hooks/dialog/useDialogState';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
@@ -232,6 +258,8 @@ import { utcText } from '../heron-time';
 import { isProductionActive, productionBizText, productionStatusTag, productionStatusText } from './task-state';
 
 const { loading, withLoading } = useLoading(true);
+const canRetry = computed(() => checkPermi(['heron:project:generate']) || checkPermi(['heron:articleProject:generate']));
+const canCancel = computed(() => checkPermi(['heron:production:cancel']) || checkPermi(['heron:articleProject:edit']));
 const { showSearch } = useSearchToggle();
 
 const queryFormRef = ref<ElFormInstance>();
@@ -405,8 +433,13 @@ const handleDetailClosed = () => {
   schedulePolling();
 };
 
-const handleCancel = async (row: ProductionTask) => {
-  try {
+const retryNode = async (row: { id: string }) => {
+  await retryRunTask(row.id);
+  modal.msgSuccess('已重置该节点并触发重试');
+  await loadDetail(detailTaskId.value, true);
+};
+
+const handleCancel = async (row: ProductionTask) => {  try {
     await modal.confirm(`确定取消任务 ${row.id}？执行中的任务会先进入取消中，确认进程停止后才显示已取消。`);
   } catch {
     return;
@@ -421,6 +454,7 @@ const handleCancel = async (row: ProductionTask) => {
 };
 
 const tokenText = (value?: number | null) => (value === null || value === undefined ? '未知' : value);
+const shortHash = (value?: string) => (value ? `${value.slice(0, 8)}…${value.slice(-4)}` : '-');
 
 const evidenceSourceText = (source: string) => bucketText('kind', source);
 

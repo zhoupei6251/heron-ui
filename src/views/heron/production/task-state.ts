@@ -28,5 +28,6 @@ export const productionBizText: Record<string, string> = {
   trend_insight: '趋势证据',
   knowledge_explainer: '知识证据',
   vibe_video: 'Vibe 知识视频',
-  music_video: '音乐视频'
+  music_video: '音乐视频',
+  article_v3: '图文 V3 共享执行'
 };

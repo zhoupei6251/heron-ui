@@ -23,7 +23,7 @@
         <el-table-column label="链接" min-width="220"><template #default="{ row }"><el-link v-if="row.publication.url" :href="row.publication.url" target="_blank" type="primary">{{ row.publication.url }}</el-link><span v-else>-</span></template></el-table-column>
         <el-table-column label="24h" min-width="150"><template #default="{ row }">{{ metricText(row.metrics['24h']) }}</template></el-table-column>
         <el-table-column label="72h" min-width="150"><template #default="{ row }">{{ metricText(row.metrics['72h']) }}</template></el-table-column>
-        <el-table-column label="操作" width="150"><template #default="{ row }"><el-button v-hasPermi="['heron:articleMetric:add']" link type="primary" @click="openMetric(row)">录入指标</el-button></template></el-table-column>
+        <el-table-column label="操作" width="150"><template #default="{ row }"><el-button v-hasPermi="['heron:articleMetric:add']" link type="primary" @click="openMetric(row as MetricOverviewRow)">录入指标</el-button></template></el-table-column>
       </el-table>
     </el-card>
 
