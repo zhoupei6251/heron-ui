@@ -90,6 +90,8 @@ export interface ArticleLaunchReceipt {
   projectId: string;
   runId: string;
   reservationId: string;
+  /** true=复用已有项目/Run（同一决策重复启动，200 幂等）；false=本次新建 */
+  reused: boolean;
 }
 
 /** 从 Decision 启动 Vibe 的一致性提示；同上，不作为路由依据。 */
@@ -103,6 +105,8 @@ export interface VibeLaunchReceipt {
   runId: string;
   reservationId: string;
   candidateId?: string;
+  /** true=复用已有项目/Run（同一决策重复启动，200 幂等）；false=本次新建 */
+  reused: boolean;
 }
 
 export type TopicPage = PageResult<Topic>;

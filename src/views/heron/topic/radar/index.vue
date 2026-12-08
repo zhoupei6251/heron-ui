@@ -279,7 +279,10 @@ const launchFromDecision = async (row: TopicDecision) => {
     const res = row.line === 'VIDEO'
       ? await launchVibeFromDecision(row.id, {})
       : await launchArticleFromDecision(row.id, {});
-    modal.msgSuccess(`已启动 Run ${res.data.runId}，项目 ${res.data.projectId}`);
+    const message = res.data.reused
+      ? `已启动，正在复用 Run ${res.data.runId}，项目 ${res.data.projectId}`
+      : `已启动 Run ${res.data.runId}，项目 ${res.data.projectId}`;
+    modal.msgSuccess(message);
     const detailPath = row.line === 'VIDEO' ? '/heron/project-studio' : '/heron/article-studio';
     router.push({ path: detailPath, query: { projectId: String(res.data.projectId) } });
   } finally {
