@@ -54,14 +54,13 @@
             <el-form :inline="true" :model="reviewForm" class="review-form">
               <el-form-item label="类型"><el-select v-model="reviewForm.reviewType" class="w-[140px]"><el-option v-for="t in ['FACT','EDITORIAL','PROPAGATION','HUMAN']" :key="t" :label="t" :value="t" /></el-select></el-form-item>
               <el-form-item label="结论"><el-select v-model="reviewForm.decision" class="w-[160px]"><el-option v-for="d in ['PASS','CHANGES_REQUESTED','REJECT','UNCALIBRATED']" :key="d" :label="d" :value="d" /></el-select></el-form-item>
-              <el-form-item label="审稿人"><el-input v-model="reviewForm.reviewerIdentity" placeholder="独立身份" /></el-form-item>
-              <el-form-item label="独立"><el-switch v-model="reviewForm.independent" /></el-form-item>
               <el-form-item label="问题 JSON"><el-input v-model="reviewForm.issuesText" class="w-[260px]" placeholder='{"issues":[]}' /></el-form-item>
               <el-form-item><el-button v-hasPermi="['heron:articleReview:submit']" type="primary" @click="submitReview">提交审稿</el-button></el-form-item>
             </el-form>
             <el-table :data="reviews" border>
               <el-table-column prop="reviewType" label="类型" width="120" />
-              <el-table-column prop="reviewerIdentity" label="审稿人" width="160" />
+              <el-table-column prop="reviewerIdentity" label="服务端审稿身份" min-width="180" show-overflow-tooltip />
+              <el-table-column prop="reviewOrigin" label="来源" width="100" />
               <el-table-column prop="independent" label="独立" width="80" />
               <el-table-column prop="decision" label="结论" width="160" />
               <el-table-column prop="issuesJson" label="问题" min-width="260" show-overflow-tooltip />
@@ -148,7 +147,7 @@ const tab = ref('evidence');
 const articleText = ref('');
 const visualVisible = ref(false);
 const visualForm = reactive<Record<string, any>>({ slotId: '', assetId: '', caption: '', rightsStatus: '' });
-const reviewForm = reactive<Record<string, any>>({ reviewType: 'FACT', decision: 'PASS', reviewerIdentity: '', independent: true, issuesText: '{}' });
+const reviewForm = reactive<Record<string, any>>({ reviewType: 'FACT', decision: 'PASS', issuesText: '{}' });
 const voiceForm = reactive<Record<string, any>>({ accountId: '', version: 'v1', rulesText: '{"prompt":""}' });
 
 const short = (v?: string) => (v ? `${v.slice(0, 10)}…${v.slice(-6)}` : '-');
@@ -192,13 +191,11 @@ const pretty = (text?: string) => {
 };
 
 const submitReview = async () => {
-  if (!reviewForm.reviewerIdentity) return modal.msgWarning('请填写审稿身份');
   let issues = {};
   try { issues = JSON.parse(reviewForm.issuesText || '{}'); } catch { return modal.msgWarning('问题 JSON 不合法'); }
   await submitArticleReview(versionId.value, {
-    reviewType: reviewForm.reviewType, reviewerIdentity: reviewForm.reviewerIdentity,
-    independent: reviewForm.independent, decision: reviewForm.decision,
-    issues, contentSha256: version.value?.contentSha256
+    reviewType: reviewForm.reviewType, decision: reviewForm.decision,
+    issues, contentSha256: version.value?.contentSha256 || ''
   });
   modal.msgSuccess('审稿已记录');
   await loadVersionData();
@@ -239,7 +236,15 @@ const saveVoice = async () => {
   await loadVersionData();
 };
 
-onMounted(loadProjects);
+const route = useRoute();
+onMounted(async () => {
+  await loadProjects();
+  const queryProjectId = route.query.projectId;
+  if (queryProjectId) {
+    projectId.value = String(queryProjectId);
+    await loadVersions();
+  }
+});
 </script>
 
 <style scoped>

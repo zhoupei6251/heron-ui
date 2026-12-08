@@ -89,7 +89,20 @@
         <el-table-column prop="angleHash" label="角度哈希" width="180"><template #default="{ row }">{{ short(row.angleHash) }}</template></el-table-column>
         <el-table-column label="操作" width="260" align="center">
           <template #default="{ row }">
-            <el-button v-hasPermi="['heron:topic:reserve', 'heron:articleProject:generate']" link type="primary" :disabled="row.decision !== 'ELIGIBLE'" @click="openLaunch(row as TopicDecision)">启动图文 V3</el-button>
+            <el-button
+              v-if="row.line === 'VIDEO'"
+              v-hasPermi="['heron:topic:reserve', 'heron:newsWork:review']"
+              link type="primary"
+              :disabled="row.decision !== 'ELIGIBLE' || launchingId === row.id"
+              @click="launchFromDecision(row as TopicDecision)"
+            >启动 Vibe</el-button>
+            <el-button
+              v-else
+              v-hasPermi="['heron:topic:reserve', 'heron:articleProject:generate']"
+              link type="primary"
+              :disabled="row.decision !== 'ELIGIBLE' || launchingId === row.id"
+              @click="launchFromDecision(row as TopicDecision)"
+            >启动图文 V3</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -128,30 +141,21 @@
       <template #footer><el-button @click="decideVisible = false">取消</el-button><el-button type="primary" @click="submitDecide">冻结决策</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="launchVisible" title="从 Decision 启动图文 V3" width="620px">
-      <el-form :model="launchForm" label-width="100px">
-        <el-form-item label="决策"><el-input :model-value="`${launchForm.line} / ${launchForm.accountId} / ${launchForm.decision}`" disabled /></el-form-item>
-        <el-form-item label="标题"><el-input v-model="launchForm.title" maxlength="300" /></el-form-item>
-        <el-form-item label="正文 URL"><el-input v-model="launchForm.url" placeholder="https://" /></el-form-item>
-        <el-form-item label="正文选择器"><el-input v-model="launchForm.selector" placeholder="article .content" /></el-form-item>
-        <el-form-item label="来源 ID"><el-input-number v-model="launchForm.sourceId" :min="0" /></el-form-item>
-        <el-form-item label="模型提供方"><el-input v-model="launchForm.provider" placeholder="可空" /></el-form-item>
-      </el-form>
-      <template #footer><el-button @click="launchVisible = false">取消</el-button><el-button type="primary" @click="submitLaunch">认领并启动</el-button></template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup name="HeronTopicRadar" lang="ts">
 import {
-  createTopicSnapshot, decideSnapshotItem, ingestTopic, launchArticleFromDecision,
+  createTopicSnapshot, decideSnapshotItem, ingestTopic, launchArticleFromDecision, launchVibeFromDecision,
   listSnapshotDecisions, listTopicSnapshots, manualDecision, pageTopics
 } from '@/api/heron/topic';
 import type {
-  ArticleLaunchCommand, Topic, TopicDecision, TopicPageQuery, TopicSnapshotItem, TopicSnapshotRow, TopicSnapshotView
+  Topic, TopicDecision, TopicPageQuery, TopicSnapshotItem, TopicSnapshotRow, TopicSnapshotView
 } from '@/api/heron/topic/types';
 import { utcText } from '../../heron-time';
 import modal from '@/plugins/modal';
+
+const router = useRouter();
 
 const timeText = utcText;
 const short = (value?: string) => (value ? `${value.slice(0, 10)}…${value.slice(-6)}` : '-');
@@ -166,12 +170,11 @@ const queryParams = reactive<TopicPageQuery>({ pageNum: 1, pageSize: 10 });
 const ingestVisible = ref(false);
 const manualVisible = ref(false);
 const decideVisible = ref(false);
-const launchVisible = ref(false);
+const launchingId = ref<string>('');
 
 const ingestForm = reactive<Record<string, any>>({ title: '', category: '', sourceType: 'HOT', sourceItemId: '', url: '', publisher: '', heat: 0 });
 const manualForm = reactive<Record<string, any>>({ topicId: '', snapshotId: '', decision: 'ARTICLE', angle: '', reason: '' });
 const decideForm = reactive<Record<string, any>>({ snapshotId: '', itemId: '', topicTitle: '', line: 'ARTICLE', accountId: '', angle: '' });
-const launchForm = reactive<Record<string, any>>({ decisionId: '', line: '', accountId: '', decision: '', title: '', url: '', selector: '', sourceId: 0, provider: '' });
 
 const loadTopics = async () => {
   loading.value = true;
@@ -266,33 +269,22 @@ const submitDecide = async () => {
   modal.msgSuccess('SnapshotDecision 已冻结');
 };
 
-const openLaunch = (row: TopicDecision) => {
-  launchForm.decisionId = String(row.id);
-  launchForm.line = row.line;
-  launchForm.accountId = row.accountId;
-  launchForm.decision = row.decision;
-  launchForm.title = '';
-  launchForm.url = '';
-  launchForm.selector = '';
-  launchForm.sourceId = 0;
-  launchForm.provider = '';
-  launchVisible.value = true;
-};
-
-const submitLaunch = async () => {
-  if (!launchForm.url.startsWith('https://')) return modal.msgWarning('正文 URL 必须是 HTTPS');
-  if (!launchForm.selector) return modal.msgWarning('正文选择器不能为空');
-  const command: ArticleLaunchCommand = {
-    title: launchForm.title || undefined,
-    url: launchForm.url,
-    selector: launchForm.selector,
-    sourceId: launchForm.sourceId || undefined,
-    accountId: launchForm.accountId,
-    provider: launchForm.provider || undefined
-  };
-  const res = await launchArticleFromDecision(launchForm.decisionId, command);
-  launchVisible.value = false;
-  modal.msgSuccess(`已启动 Run ${res.data.runId}，项目 ${res.data.projectId}`);
+/**
+ * 从冻结 Decision 直接启动：路由权威只在路径上的 decisionId，请求体不带正文 URL / 选择器，
+ * 标题、来源、账号一律由后端取冻结快照/决策。成功后跳到对应生产线的项目详情页。
+ */
+const launchFromDecision = async (row: TopicDecision) => {
+  launchingId.value = String(row.id);
+  try {
+    const res = row.line === 'VIDEO'
+      ? await launchVibeFromDecision(row.id, {})
+      : await launchArticleFromDecision(row.id, {});
+    modal.msgSuccess(`已启动 Run ${res.data.runId}，项目 ${res.data.projectId}`);
+    const detailPath = row.line === 'VIDEO' ? '/heron/project-studio' : '/heron/article-studio';
+    router.push({ path: detailPath, query: { projectId: String(res.data.projectId) } });
+  } finally {
+    launchingId.value = '';
+  }
 };
 
 onMounted(loadAll);

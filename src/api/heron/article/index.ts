@@ -6,6 +6,7 @@ import type {
   ArticleProject,
   ArticlePublication,
   ArticleReview,
+  ArticleReviewSubmission,
   ArticleRun,
   ArticleRunView,
   ArticleTask,
@@ -91,7 +92,7 @@ export const getEvidence = (versionId: string | number): AxiosPromise<EvidenceSn
 export const getClaims = (versionId: string | number): AxiosPromise<ClaimView[]> =>
   request({ url: `/heron/article/versions/${versionId}/claims`, method: 'get' });
 
-export const submitArticleReview = (versionId: string | number, data: Record<string, any>): AxiosPromise<ArticleReview> =>
+export const submitArticleReview = (versionId: string | number, data: ArticleReviewSubmission): AxiosPromise<ArticleReview> =>
   request({ url: `/heron/article/versions/${versionId}/reviews`, method: 'post', data });
 
 export const listArticleReviews = (versionId: string | number): AxiosPromise<ArticleReview[]> =>

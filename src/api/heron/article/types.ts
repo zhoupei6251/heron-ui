@@ -123,11 +123,19 @@ export interface QualityDecision {
   shadowBlocked?: boolean;
 }
 
+export interface ArticleReviewSubmission {
+  reviewType: 'FACT' | 'EDITORIAL' | 'PROPAGATION' | 'HUMAN';
+  decision: 'PASS' | 'CHANGES_REQUESTED' | 'REJECT' | 'UNCALIBRATED';
+  issues: Record<string, any>;
+  contentSha256: string;
+}
+
 export interface ArticleReview {
   id: string;
   versionId: string;
   reviewType: string;
   reviewerIdentity: string;
+  reviewOrigin?: 'MODEL' | 'HUMAN' | 'SYSTEM' | 'LEGACY';
   independent: boolean;
   decision: string;
   issuesJson: string;

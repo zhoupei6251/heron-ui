@@ -75,12 +75,14 @@ export interface Reservation {
   projectId?: string;
 }
 
+/**
+ * 从 Decision 启动图文 V3 的一致性提示。
+ * 路径上的 decisionId 才是生产路由权威；下列字段留空即采用冻结证据，填写后仅做一致性校验，
+ * 不能覆盖冻结来源，也不能改走另一条生产路径。前端不再收集正文 URL / 选择器。
+ */
 export interface ArticleLaunchCommand {
   title?: string;
-  url: string;
-  selector: string;
-  sourceId?: number;
-  accountId: string;
+  accountId?: string;
   provider?: string;
 }
 
@@ -88,6 +90,19 @@ export interface ArticleLaunchReceipt {
   projectId: string;
   runId: string;
   reservationId: string;
+}
+
+/** 从 Decision 启动 Vibe 的一致性提示；同上，不作为路由依据。 */
+export interface VibeLaunchCommand {
+  title?: string;
+  accountId?: string;
+}
+
+export interface VibeLaunchReceipt {
+  projectId: string;
+  runId: string;
+  reservationId: string;
+  candidateId?: string;
 }
 
 export type TopicPage = PageResult<Topic>;
