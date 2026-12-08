@@ -25,6 +25,7 @@ import type {
   TopicSnapshot,
   VoiceProfile
 } from './types';
+import type { ProductionTask } from '@/api/heron/production/types';
 
 export const pageTopics = (query: ArticlePageQuery): AxiosPromise<PageResult<Topic>> =>
   request({ url: '/heron/topics', method: 'get', params: query });
@@ -58,6 +59,9 @@ export const getArticleProject = (projectId: string | number): AxiosPromise<Arti
 
 export const listArticleRuns = (projectId: string | number): AxiosPromise<ArticleRun[]> =>
   request({ url: `/heron/article/projects/${projectId}/runs`, method: 'get' });
+
+export const listArticleV3Runs = (projectId: string | number): AxiosPromise<ProductionTask[]> =>
+  request({ url: `/heron/article/projects/${projectId}/v3-runs`, method: 'get' });
 
 export const createArticleRun = (projectId: string | number, data: Record<string, any>): AxiosPromise<ArticleRun> =>
   request({ url: `/heron/article/projects/${projectId}/runs`, method: 'post', data });

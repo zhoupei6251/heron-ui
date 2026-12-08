@@ -3,6 +3,14 @@ export interface RunTask {
   runId: string;
   projectId: string;
   nodeKey: string;
+  /** 后端执行计划下发的中文阶段名。 */
+  nodeLabel?: string;
+  /** 后端执行计划下发的阶段职责。 */
+  nodeDescription?: string;
+  /** 冻结计划内顺序，从 1 开始。 */
+  sequence?: number;
+  /** 直接上游节点键。 */
+  dependsOn?: string[];
   taskType: string;
   executorType: string;
   executorKey: string;
