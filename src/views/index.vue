@@ -101,8 +101,8 @@ import { getAutoStatus, resumeAuto } from '@/api/heron/auto';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useUserStore } from '@/store/modules/user';
 import modal from '@/plugins/modal';
-import { utcText } from '@/views/heron/heron-time';
-import { productionBizText } from '@/views/heron/production/task-state';
+import { utcText } from '@/views/heron/shared/heron-time';
+import { productionBizText } from '@/views/heron/video/production/task-state';
 
 const permissionStore = usePermissionStore();
 const userStore = useUserStore();

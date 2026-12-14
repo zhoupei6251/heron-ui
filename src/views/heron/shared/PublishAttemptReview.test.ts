@@ -9,7 +9,7 @@ vi.mock('@/api/heron/newsWork', () => ({
   confirmNewsVersion: vi.fn(), getNewsVersion: vi.fn(), resolveNewsPublishAttempt: vi.fn()
 }));
 vi.mock('@/plugins/modal', () => ({ default: { msgSuccess: vi.fn(), msgWarning: vi.fn() } }));
-vi.mock('../heron-time', () => ({ utcText: (value?: string) => value || '-' }));
+vi.mock('./heron-time', () => ({ utcText: (value?: string) => value || '-' }));
 
 const version = (status: 'submitted' | 'unknown' | 'not_published' | 'published'): NewsVideoVersion => ({
   workId: '1', id: '2', versionNo: 1, reviewStatus: 'approved', taskStatus: 'succeeded',

@@ -216,7 +216,7 @@ import { useFormDialog } from '@/hooks/dialog/useFormDialog';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
-import { utcText } from '../../heron-time';
+import { utcText } from '../../shared/heron-time';
 
 const sourceTypeText: Record<string, string> = {
   rss: 'RSS',

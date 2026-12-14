@@ -359,7 +359,7 @@ import { createProjectRun, getVideoProject, listProjectRuns } from '@/api/heron/
 import { bindRunAsset, listRunArtifacts, listRunAssets, listRunTasks, getRunTask, retryRunTask } from '@/api/heron/run';
 import { getAsset, listAsset } from '@/api/heron/assetLibrary';
 import modal from '@/plugins/modal';
-import { utcText } from '../heron-time';
+import { utcText } from '../../shared/heron-time';
 import {
   assetTypeText,
   originText,

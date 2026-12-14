@@ -161,8 +161,8 @@
 import type { Asset, AssetForm, AssetQuery, AssetVersionForm } from '@/api/heron/assetLibrary/types';
 import { addAsset, addAssetVersion, getAsset, listAsset, updateAsset } from '@/api/heron/assetLibrary';
 import modal from '@/plugins/modal';
-import { utcText } from '../../heron-time';
-import { assetTypeText } from '../../project/status';
+import { utcText } from '../../shared/heron-time';
+import { assetTypeText } from '../../video/project/status';
 
 const timeText = utcText;
 const loading = ref(false);

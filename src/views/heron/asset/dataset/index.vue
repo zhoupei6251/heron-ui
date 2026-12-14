@@ -117,7 +117,7 @@ import type { DataSource, DataSourceQuery } from '@/api/heron/dataSource/types';
 import { getDataSource, listDataSource } from '@/api/heron/dataSource';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
-import { utcText } from '../../heron-time';
+import { utcText } from '../../shared/heron-time';
 
 const rows = ref<DataSource[]>([]);
 const total = ref(0);

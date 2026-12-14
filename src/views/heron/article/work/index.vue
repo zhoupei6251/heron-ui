@@ -157,7 +157,7 @@ import { getRunGraph, retryRunTask } from '@/api/heron/run';
 import type { RunGraph, RunTask } from '@/api/heron/run/types';
 import type { ProductionTask } from '@/api/heron/production/types';
 import type { ArticlePageQuery, ArticleProject, ArticleRun, ArticleRunView, ArticleTask, ArticleVersion } from '@/api/heron/article/types';
-import { utcText } from '../../heron-time';
+import { utcText } from '../../shared/heron-time';
 import modal from '@/plugins/modal';
 
 const timeText = utcText;

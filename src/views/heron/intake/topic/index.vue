@@ -134,8 +134,8 @@ import { useFormDialog } from '@/hooks/dialog/useFormDialog';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
-import { utcText } from '../../heron-time';
-import { plainText } from '../../heron-text';
+import { utcText } from '../../shared/heron-time';
+import { plainText } from '../../shared/heron-text';
 
 interface EvidenceItem {
   sourceUrl?: string;

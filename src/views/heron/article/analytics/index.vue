@@ -55,7 +55,7 @@
 <script setup name="HeronArticleAnalytics" lang="ts">
 import { captureMetric, listArticleProjects, listStrategyStats, metricOverview, refreshStrategyStats } from '@/api/heron/article';
 import type { ArticleProject, MetricOverviewRow, StrategyStat } from '@/api/heron/article/types';
-import { utcText } from '../../heron-time';
+import { utcText } from '../../shared/heron-time';
 import modal from '@/plugins/modal';
 
 const timeText = utcText;

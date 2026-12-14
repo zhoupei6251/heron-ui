@@ -103,8 +103,8 @@
 import type { NewsCandidate } from '@/api/heron/newsCandidate/types';
 import { claimNewsCandidate, getNewsCandidate } from '@/api/heron/newsCandidate';
 import modal from '@/plugins/modal';
-import { utcText } from '../../heron-time';
-import { plainText } from '../../heron-text';
+import { utcText } from '../../shared/heron-time';
+import { plainText } from '../../shared/heron-text';
 
 interface EvidenceItem {
   sourceId?: string | number;

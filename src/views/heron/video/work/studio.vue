@@ -713,8 +713,8 @@ import { listNewsMetrics, saveNewsMetric } from '@/api/heron/metrics';
 import type { NewsMetric } from '@/api/heron/metrics';
 import modal from '@/plugins/modal';
 import { download } from '@/utils/request';
-import { utcText } from '../../heron-time';
-import { isProductionActive, productionStatusTag, productionStatusText } from '../../production/task-state';
+import { utcText } from '../../shared/heron-time';
+import { isProductionActive, productionStatusTag, productionStatusText } from '../production/task-state';
 import { reviewTimeline, timelineTime } from './review-timeline';
 import type { ReviewSegment } from './review-timeline';
 import {
@@ -739,9 +739,9 @@ import type {
 } from './quality-report';
 import { TREND_INSUFFICIENT_NOTE, parseTrendReport, trendRows, trendVerdictTagType } from './trend-report';
 import type { TrendReport } from './trend-report';
-import PublishAttemptReview from '../PublishAttemptReview.vue';
+import PublishAttemptReview from '../../shared/PublishAttemptReview.vue';
 import CreativeVersionPanel from './CreativeVersionPanel.vue';
-import { confirmationMessage, publicationState, publishSourceText } from '../publish-state';
+import { confirmationMessage, publicationState, publishSourceText } from '../../shared/publish-state';
 
 const reviewText: Record<string, string> = { pending: '待审片', approved: '已通过', rejected: '已驳回' };
 const reviewTag: Record<string, 'info' | 'success' | 'danger'> = {
