@@ -152,7 +152,7 @@ import {
 import type {
   Topic, TopicDecision, TopicPageQuery, TopicSnapshotItem, TopicSnapshotRow, TopicSnapshotView
 } from '@/api/heron/topic/types';
-import { utcText } from '../../heron-time';
+import { utcText } from '../../shared/heron-time';
 import modal from '@/plugins/modal';
 
 const router = useRouter();

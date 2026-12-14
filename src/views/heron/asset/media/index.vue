@@ -162,7 +162,7 @@ import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
-import { utcText } from '../../heron-time';
+import { utcText } from '../../shared/heron-time';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 

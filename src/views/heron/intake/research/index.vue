@@ -239,7 +239,7 @@ import { addResearch, cancelResearch, getResearch, listResearch, rerunResearch }
 import { useLoading } from '@/hooks/async/useLoading';
 import { useDialogState } from '@/hooks/dialog/useDialogState';
 import modal from '@/plugins/modal';
-import { utcText } from '../heron-time';
+import { utcText } from '../../shared/heron-time';
 import { canCancel, isResearchActive, researchStatusTag, researchStatusText } from './state';
 
 /** 研究是长任务（最长 10 分钟），轮询只为让状态自己往前走。 */

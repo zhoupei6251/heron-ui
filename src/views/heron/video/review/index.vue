@@ -217,12 +217,12 @@ import { confirmNewsVersion, fetchNewsPreview, listReviewQueue } from '@/api/her
 import { useLoading } from '@/hooks/async/useLoading';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
-import { utcText } from '../heron-time';
+import { utcText } from '../../shared/heron-time';
 import { productionStatusTag, productionStatusText } from '../production/task-state';
-import { parseTrendReport, TREND_INSUFFICIENT_NOTE, trendRows, trendVerdictTagType } from '../news/work/trend-report';
-import type { TrendReport } from '../news/work/trend-report';
-import { parseStoryboard } from '../news/work/storyboard';
-import type { Storyboard } from '../news/work/storyboard';
+import { parseTrendReport, TREND_INSUFFICIENT_NOTE, trendRows, trendVerdictTagType } from '../work/trend-report';
+import type { TrendReport } from '../work/trend-report';
+import { parseStoryboard } from '../work/storyboard';
+import type { Storyboard } from '../work/storyboard';
 
 const queue = ref<NewsVideoVersion[]>([]);
 const total = ref(0);

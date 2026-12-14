@@ -253,8 +253,8 @@ import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
-import { bucketText } from '../analytics/buckets';
-import { utcText } from '../heron-time';
+import { bucketText } from '../../analytics/buckets';
+import { utcText } from '../../shared/heron-time';
 import { isProductionActive, productionBizText, productionStatusTag, productionStatusText } from './task-state';
 
 const { loading, withLoading } = useLoading(true);

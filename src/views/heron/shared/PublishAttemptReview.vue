@@ -73,7 +73,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { NewsVideoVersion } from '@/api/heron/newsWork/types';
 import { confirmNewsVersion, getNewsVersion, resolveNewsPublishAttempt } from '@/api/heron/newsWork';
 import modal from '@/plugins/modal';
-import { utcText } from '../heron-time';
+import { utcText } from './heron-time';
 import { canSubmitReviewedVersion, confirmationMessage, isUnresolvedAttempt, publicationState, publicationTag,
   publicationText, resolutionPayload } from './publish-state';
 import type { PublishResolutionForm } from './publish-state';

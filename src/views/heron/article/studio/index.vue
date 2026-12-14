@@ -128,7 +128,7 @@ import type {
   ArticleProject, ArticleReview, ArticleVersion, ArticleVisual, ClaimView, EvidenceSnapshotView,
   QualityDecision, VoiceProfile
 } from '@/api/heron/article/types';
-import { utcText } from '../../heron-time';
+import { utcText } from '../../shared/heron-time';
 import modal from '@/plugins/modal';
 
 const timeText = utcText;

@@ -186,7 +186,7 @@
 import type { ProjectOutputSpec, ProjectRunForm, VideoProject, VideoProjectForm, VideoProjectQuery } from '@/api/heron/project/types';
 import { addVideoProject, createProjectRun, getVideoProject, listVideoProject, updateVideoProject } from '@/api/heron/project';
 import modal from '@/plugins/modal';
-import { utcText } from '../heron-time';
+import { utcText } from '../../shared/heron-time';
 import { originText, projectStatusTag, projectStatusText, runKindText, runStatusText } from './status';
 
 const timeText = utcText;
