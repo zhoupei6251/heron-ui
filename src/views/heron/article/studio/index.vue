@@ -11,7 +11,7 @@
             <el-select v-model="versionId" placeholder="选择版本" class="w-[220px]" @change="loadVersionData">
               <el-option v-for="v in versions" :key="v.id" :label="`v${v.versionNo} · ${short(v.contentSha256)}`" :value="v.id" />
             </el-select>
-            <el-button icon="Refresh" circle @click="loadVersionData" />
+            <el-button icon="Refresh" aria-label="刷新版本" circle @click="loadVersionData" />
           </div>
         </div>
       </template>
@@ -26,13 +26,16 @@
         </div>
 
         <el-tabs v-model="tab" class="mt-3">
+          <el-tab-pane label="稿件预览" name="preview">
+            <ArticlePreview :snapshot="version.contentSnapshot" :source-url="evidence?.snapshot?.sourceUrl" />
+          </el-tab-pane>
           <el-tab-pane label="证据与 Claim" name="evidence">
             <el-row :gutter="12">
               <el-col :span="12">
                 <el-card shadow="never"><template #header><strong>证据段</strong></template>
                   <el-table :data="evidence?.segments || []" border size="small" max-height="420">
                     <el-table-column prop="segmentNo" label="#" width="50" />
-                    <el-table-column prop="text" label="原文" min-width="320" show-overflow-tooltip />
+                    <el-table-column prop="segmentText" label="原文" min-width="320" show-overflow-tooltip />
                     <el-table-column label="offset" width="120"><template #default="{ row }">{{ row.startOffset }}-{{ row.endOffset }}</template></el-table-column>
                   </el-table>
                 </el-card>
@@ -120,7 +123,7 @@
 
 <script setup name="HeronArticleStudio" lang="ts">
 import {
-  getArticleVersion, getClaims, getEvidence, getQualityDecision, getVoiceProfiles, listArticleProjects,
+  getArticleProject, getArticleVersion, getClaims, getEvidence, getQualityDecision, getVoiceProfiles, listArticleProjects,
   listArticleReviews, listArticleVersions, listArticleVisuals, replaceArticleVisual, reviseArticleVersion,
   saveVoiceProfile, submitArticleReview
 } from '@/api/heron/article';
@@ -129,6 +132,7 @@ import type {
   QualityDecision, VoiceProfile
 } from '@/api/heron/article/types';
 import { utcText } from '../../shared/heron-time';
+import ArticlePreview from './ArticlePreview.vue';
 import modal from '@/plugins/modal';
 
 const timeText = utcText;
@@ -143,7 +147,7 @@ const visuals = ref<ArticleVisual[]>([]);
 const voiceProfiles = ref<VoiceProfile[]>([]);
 const projectId = ref<string | number>('');
 const versionId = ref<string | number>('');
-const tab = ref('evidence');
+const tab = ref('preview');
 const articleText = ref('');
 const visualVisible = ref(false);
 const visualForm = reactive<Record<string, any>>({ slotId: '', assetId: '', caption: '', rightsStatus: '' });
@@ -160,29 +164,40 @@ const loadProjects = async () => {
 const loadVersions = async () => {
   versionId.value = '';
   version.value = null;
-  const res = await listArticleVersions(projectId.value);
-  versions.value = res.data || [];
+  versions.value = [];
+  const id = projectId.value;
+  const res = await listArticleVersions(id);
+  if (id === projectId.value) versions.value = res.data || [];
 };
 
 const loadVersionData = async () => {
   if (!versionId.value) return;
-  const detail = await getArticleVersion(versionId.value);
+  const id = versionId.value;
+  version.value = null;
+  decision.value = null;
+  evidence.value = null;
+  claims.value = [];
+  reviews.value = [];
+  visuals.value = [];
+  voiceProfiles.value = [];
+  const detail = await getArticleVersion(id);
+  if (versionId.value !== id || !detail.data) return;
   version.value = detail.data;
   articleText.value = pretty(detail.data?.contentSnapshot);
+  reviewForm.issuesText = '{"issues":[]}';
+  voiceForm.accountId = projects.value.find(p => String(p.id) === String(projectId.value))?.accountId || '';
   const [d, e, c, r, v, voices] = await Promise.all([
     getQualityDecision(versionId.value), getEvidence(versionId.value), getClaims(versionId.value),
     listArticleReviews(versionId.value), listArticleVisuals(versionId.value),
     getVoiceProfiles(projects.value.find((p) => String(p.id) === String(projectId.value))?.accountId)
   ]);
+  if (versionId.value !== id) return;
   decision.value = d.data;
   evidence.value = e.data;
   claims.value = c.data || [];
   reviews.value = r.data || [];
   visuals.value = v.data || [];
   voiceProfiles.value = voices.data || [];
-  reviewForm.contentSha256 = detail.data?.contentSha256;
-  reviewForm.issuesText = '{"issues":[]}';
-  voiceForm.accountId = projects.value.find((p) => String(p.id) === String(projectId.value))?.accountId || '';
 };
 
 const pretty = (text?: string) => {
@@ -237,21 +252,33 @@ const saveVoice = async () => {
 };
 
 const route = useRoute();
-onMounted(async () => {
+watch(() => route.fullPath, async path => {
+  if (!route.path.endsWith('/article-studio')) return;
   await loadProjects();
-  const queryProjectId = route.query.projectId;
-  if (queryProjectId) {
-    projectId.value = String(queryProjectId);
-    await loadVersions();
+  const { projectId: requested, versionId: requestedVersion } = route.query;
+  if (path !== route.fullPath || typeof requested !== 'string' || !/^[1-9]\d{0,18}$/.test(requested)) return;
+  let project = projects.value.find(row => String(row.id) === requested);
+  if (!project) {
+    project = (await getArticleProject(requested)).data;
+    if (!project || path !== route.fullPath) return;
+    projects.value.unshift(project);
   }
-});
+  projectId.value = project.id;
+  await loadVersions();
+  if (path !== route.fullPath || projectId.value !== project.id) return;
+  const row = requestedVersion ? versions.value.find(v => String(v.id) === requestedVersion) : versions.value[0];
+  if (!row) return;
+  versionId.value = row.id;
+  tab.value = 'preview';
+  await loadVersionData();
+}, { immediate: true });
 </script>
 
 <style scoped>
-.toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .toolbar h3 { margin: 0 0 4px; }
 .toolbar p { margin: 0; color: #6b7280; font-size: 13px; }
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .label { color: #6b7280; font-size: 12px; }
 .value { font-size: 20px; font-weight: 700; margin: 4px 0; }
@@ -261,4 +288,7 @@ onMounted(async () => {
 .review-form { margin-bottom: 12px; }
 .revise-actions { margin-top: 10px; }
 .voice-form { max-width: 760px; }
+@media (max-width: 720px) {
+  .summary-grid { grid-template-columns: 1fr; }
+}
 </style>

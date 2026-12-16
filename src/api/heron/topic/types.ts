@@ -52,6 +52,7 @@ export interface TopicDecision {
   snapshotItemId: string;
   topicId: string;
   line: string;
+  sourceType?: string;
   accountId: string;
   angle?: string;
   angleHash: string;
@@ -76,11 +77,13 @@ export interface Reservation {
 }
 
 /**
- * 从 Decision 启动图文 V3 的一致性提示。
+ * 从 Decision 启动图文生产的一致性提示。
  * 路径上的 decisionId 才是生产路由权威；下列字段留空即采用冻结证据，填写后仅做一致性校验，
- * 不能覆盖冻结来源，也不能改走另一条生产路径。前端不再收集正文 URL / 选择器。
+ * 不能覆盖冻结来源。新闻允许补充 CSS 选择器，未指定时使用服务端配置。
  */
 export interface ArticleLaunchCommand {
+  formatProfile?: string;
+  selector?: string;
   title?: string;
   accountId?: string;
   provider?: string;
@@ -88,7 +91,7 @@ export interface ArticleLaunchCommand {
 
 export interface ArticleLaunchReceipt {
   projectId: string;
-  runId: string;
+  runId: string | null;
   reservationId: string;
   /** true=复用已有项目/Run（同一决策重复启动，200 幂等）；false=本次新建 */
   reused: boolean;

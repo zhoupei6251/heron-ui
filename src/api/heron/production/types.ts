@@ -1,3 +1,5 @@
+import type { RunTask } from '@/api/heron/run/types';
+
 export type ProductionBizType =
   | 'news_explainer'
   | 'data_board'
@@ -10,24 +12,7 @@ export type ProductionBizType =
 export type ProductionStatus = 'queued' | 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled';
 
 /** 共享 DAG 子任务；id/哈希都是字符串，避免雪花 ID 丢精度。 */
-export interface ProductionRunTask {
-  id: string;
-  runId: string;
-  projectId: string;
-  nodeKey: string;
-  taskType?: string;
-  status: string;
-  inputHash?: string;
-  outputHash?: string;
-  attemptCount?: number;
-  maxAttempts?: number;
-  retryable?: boolean;
-  workerId?: string;
-  startedAt?: string;
-  finishedAt?: string;
-  errorCode?: string;
-  errorReason?: string;
-}
+export type ProductionRunTask = RunTask;
 
 export interface ProductionTaskQuery extends PageQuery {
   bizType?: ProductionBizType | '';

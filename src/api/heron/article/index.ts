@@ -2,6 +2,7 @@ import type { PageResult } from '@/api/types';
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
 import type {
+  ArticleFormatProfile,
   ArticlePageQuery,
   ArticleProject,
   ArticlePublication,
@@ -10,6 +11,9 @@ import type {
   ArticleRun,
   ArticleRunView,
   ArticleTask,
+  ArticleTopicStrategy,
+  ArticleProductionInput,
+  ArticleProductionReceipt,
   ArticleVersion,
   ArticleVisual,
   ClaimView,
@@ -60,11 +64,17 @@ export const getArticleProject = (projectId: string | number): AxiosPromise<Arti
 export const listArticleRuns = (projectId: string | number): AxiosPromise<ArticleRun[]> =>
   request({ url: `/heron/article/projects/${projectId}/runs`, method: 'get' });
 
-export const listArticleV3Runs = (projectId: string | number): AxiosPromise<ProductionTask[]> =>
-  request({ url: `/heron/article/projects/${projectId}/v3-runs`, method: 'get' });
+export const listArticleProductionRuns = (projectId: string | number): AxiosPromise<ProductionTask[]> =>
+  request({ url: `/heron/article/projects/${projectId}/production-runs`, method: 'get' });
 
-export const createArticleRun = (projectId: string | number, data: Record<string, any>): AxiosPromise<ArticleRun> =>
-  request({ url: `/heron/article/projects/${projectId}/runs`, method: 'post', data });
+export const listArticleFormats = (): AxiosPromise<ArticleFormatProfile[]> =>
+  request({ url: '/heron/article/format-profiles', method: 'get' });
+
+export const listArticleTopicStrategies = (): AxiosPromise<ArticleTopicStrategy[]> =>
+  request({ url: '/heron/article/topic-strategies', method: 'get' });
+
+export const createArticleProductionRun = (projectId: string | number, data: ArticleProductionInput): AxiosPromise<ArticleProductionReceipt> =>
+  request({ url: `/heron/article/projects/${projectId}/production-runs`, method: 'post', data });
 
 export const getArticleRun = (runId: string | number): AxiosPromise<ArticleRunView> =>
   request({ url: `/heron/article/runs/${runId}`, method: 'get' });

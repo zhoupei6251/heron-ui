@@ -47,6 +47,60 @@ export interface ArticleProject {
   updateTime?: string;
 }
 
+export interface ArticleFormatProfile {
+  id: string;
+  narrative: string;
+}
+
+export interface ArticleTopicStrategy {
+  id: string;
+  label: string;
+  editorialGoal: string;
+  reader: string;
+  angle: string;
+  narrative: string;
+  evidence: string;
+  images: string;
+  qualityDimensions: string[];
+  applicableFormats: string[];
+  forbidden: string[];
+  keywords: string[];
+  sourceTypes: string[];
+}
+
+export interface ArticleSupplementarySource {
+  url?: string;
+  selector?: string;
+  sourceId?: string;
+  publisher?: string;
+}
+
+/** 手工启动时按证据来源提交定位字段，未指定档案时由后端按题材选择。 */
+export interface ArticleProductionInput {
+  title?: string;
+  intent?: string;
+  formatProfile?: string;
+  /** 题材策略 ID，留空由后端按选题自动路由。 */
+  topic?: string;
+  sourceType: 'news' | 'dataset' | 'trend' | 'knowledge_pack';
+  url?: string;
+  selector?: string;
+  sourceId?: string;
+  accountId?: string;
+  provider?: string;
+  supplementarySources?: ArticleSupplementarySource[];
+  evidenceKey?: string;
+  entryIds?: string[];
+  evidenceVersion?: string;
+}
+
+export interface ArticleProductionReceipt {
+  projectId: string;
+  runId: string;
+  status: string;
+  bizType: 'article_v3';
+}
+
 export interface ArticleRun {
   id: string;
   projectId: string;
@@ -95,9 +149,16 @@ export interface ArticleVersion {
   createTime?: string;
 }
 
+export interface ArticleSnapshot {
+  title: string;
+  cover_asset_id?: string;
+  cover_rights_status?: string;
+  paragraphs: Array<{ text: string; image?: { asset_id: string; caption: string; rights_status?: string } }>;
+}
+
 export interface EvidenceSnapshotView {
-  snapshot?: Record<string, any>;
-  segments?: Array<Record<string, any>>;
+  snapshot?: { sourceUrl?: string };
+  segments?: Array<{ segmentNo: number; segmentText: string; startOffset: number; endOffset: number }>;
 }
 
 export interface ClaimView {

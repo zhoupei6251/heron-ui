@@ -5,12 +5,12 @@
         <div class="toolbar">
           <div>
             <h3>选题雷达</h3>
-            <p>来源、信号、评分解释和快照都可回看；生产只能从具体 SnapshotDecision 认领，不再手填快照 ID。</p>
+            <p>选定主题生成快照，查看两条生产线的选题建议。确认账号和角度后，从冻结决策启动生产。</p>
           </div>
           <div class="actions">
             <el-button v-hasPermi="['heron:topic:add']" type="primary" plain icon="Plus" @click="ingestVisible = true">接入主题</el-button>
-            <el-button v-hasPermi="['heron:topic:decide']" icon="Camera" @click="createSnapshot">冻结快照</el-button>
-            <el-button icon="Refresh" circle @click="loadAll" />
+            <el-button v-hasPermi="['heron:topic:decide']" icon="Camera" :loading="freezing" @click="createSnapshot()">冻结快照</el-button>
+            <el-button icon="Refresh" circle aria-label="刷新选题" @click="loadAll" />
           </div>
         </div>
       </template>
@@ -32,7 +32,7 @@
         </el-table-column>
         <el-table-column label="操作" width="220" align="center">
           <template #default="{ row }">
-            <el-button v-hasPermi="['heron:topic:decide']" link type="primary" @click="openManual(row as Topic)">人工改判</el-button>
+            <el-button v-hasPermi="['heron:topic:decide']" link type="primary" :disabled="freezing || row.status !== 'ACTIVE'" @click="createSnapshot(row.id)">评估此题</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -41,32 +41,34 @@
 
     <el-card shadow="hover" class="mt-3">
       <template #header><h3>最近快照</h3></template>
-      <el-table :data="snapshots" border>
+      <el-table :data="snapshots" row-key="id" border @expand-change="onExpand">
         <el-table-column type="expand">
           <template #default="{ row }">
-            <el-table :data="row.items || []" size="small" border>
+            <el-table v-loading="loadingItems.has(row.id)" :data="snapshotItems.get(row.id) || []" size="small" border
+              :empty-text="snapshotItems.has(row.id) ? '本次没有符合条件的选题' : '收起后重新展开以加载快照'">
               <el-table-column prop="topicTitle" label="主题" min-width="220" />
               <el-table-column prop="item.score" label="分数" width="90" />
               <el-table-column prop="item.decision" label="建议" width="100" />
               <el-table-column prop="item.angle" label="角度" min-width="220" show-overflow-tooltip />
               <el-table-column prop="item.readerPromise" label="读者承诺" min-width="240" show-overflow-tooltip />
               <el-table-column prop="item.riskFlags" label="风险" min-width="160" />
-              <el-table-column label="操作" width="140" align="center">
+              <el-table-column label="操作" width="185" align="center">
                 <template #default="{ row: itemRow }">
-                  <el-button v-hasPermi="['heron:topic:decide']" link type="primary" @click="openDecide(row.snapshot, itemRow as TopicSnapshotItem)">生成决策</el-button>
+                  <el-button v-hasPermi="['heron:topic:decide']" link type="primary" @click="openDecide(row as TopicSnapshotRow, itemRow as TopicSnapshotItem)">生成决策</el-button>
+                  <el-button v-hasPermi="['heron:topic:decide']" link type="primary" @click="openManual(row as TopicSnapshotRow, itemRow as TopicSnapshotItem)">人工改判</el-button>
                 </template>
               </el-table-column>
             </el-table>
           </template>
         </el-table-column>
-        <el-table-column label="快照 ID" width="200"><template #default="{ row }">{{ row.snapshot.id }}</template></el-table-column>
-        <el-table-column label="哈希" min-width="220"><template #default="{ row }">{{ short(row.snapshot.snapshotHash) }}</template></el-table-column>
-        <el-table-column label="项数" width="80"><template #default="{ row }">{{ row.snapshot.itemCount }}</template></el-table-column>
-        <el-table-column label="算法" width="140"><template #default="{ row }">{{ row.snapshot.strategyVersion }}</template></el-table-column>
-        <el-table-column label="时间" width="180"><template #default="{ row }">{{ timeText(row.snapshot.createdAt) }}</template></el-table-column>
+        <el-table-column prop="id" label="快照 ID" width="200" />
+        <el-table-column label="哈希" min-width="220"><template #default="{ row }">{{ short(row.snapshotHash) }}</template></el-table-column>
+        <el-table-column prop="itemCount" label="项数" width="80" />
+        <el-table-column prop="strategyVersion" label="算法" width="140" />
+        <el-table-column label="时间" width="180"><template #default="{ row }">{{ timeText(row.createdAt) }}</template></el-table-column>
         <el-table-column label="操作" width="120" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="selectSnapshot(row.snapshot.id)">查看决策</el-button>
+            <el-button link type="primary" @click="loadDecisions(row.id)">查看决策</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -75,7 +77,7 @@
     <el-card shadow="hover" class="mt-3">
       <template #header>
         <div class="toolbar">
-          <h3>SnapshotDecision</h3>
+          <h3>冻结决策</h3>
           <div class="muted">当前快照：{{ activeSnapshotId || '未选择' }}</div>
         </div>
       </template>
@@ -90,25 +92,25 @@
         <el-table-column label="操作" width="260" align="center">
           <template #default="{ row }">
             <el-button
-              v-if="row.line === 'VIDEO'"
-              v-hasPermi="['heron:topic:reserve', 'heron:newsWork:review']"
+              v-if="row.line === 'VIDEO' && checkPermi(['heron:topic:reserve']) && checkPermi(['heron:newsWork:review'])"
               link type="primary"
               :disabled="row.decision !== 'ELIGIBLE' || launchingId === row.id"
-              @click="launchFromDecision(row as TopicDecision)"
+              @click="launchVideo(row as TopicDecision)"
             >启动 Vibe</el-button>
             <el-button
-              v-else
-              v-hasPermi="['heron:topic:reserve', 'heron:articleProject:generate']"
+              v-if="row.line === 'ARTICLE' && checkPermi(['heron:topic:reserve']) && checkPermi(['heron:articleProject:generate'])"
               link type="primary"
               :disabled="row.decision !== 'ELIGIBLE' || launchingId === row.id"
-              @click="launchFromDecision(row as TopicDecision)"
-            >启动图文 V3</el-button>
+              @click="openArticle(row as TopicDecision)"
+            >配置图文生产</el-button>
           </template>
         </el-table-column>
       </el-table>
     </el-card>
 
-    <el-dialog v-model="ingestVisible" title="接入主题" width="640px">
+    <ArticleRunDialog v-model="articleVisible" :decision="articleDecision" @launched="openArticleRun" />
+
+    <el-dialog v-model="ingestVisible" title="接入主题" width="min(92vw, 640px)">
       <el-form :model="ingestForm" label-width="90px">
         <el-form-item label="标题"><el-input v-model="ingestForm.title" maxlength="300" /></el-form-item>
         <el-form-item label="题材"><el-input v-model="ingestForm.category" maxlength="64" /></el-form-item>
@@ -121,7 +123,7 @@
       <template #footer><el-button @click="ingestVisible = false">取消</el-button><el-button type="primary" @click="submitIngest">写入</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="manualVisible" title="人工改判（生成派生快照）" width="560px">
+    <el-dialog v-model="manualVisible" title="人工改判（生成派生快照）" width="min(92vw, 560px)">
       <el-form :model="manualForm" label-width="90px">
         <el-form-item label="快照"><el-input v-model="manualForm.snapshotId" disabled /></el-form-item>
         <el-form-item label="决策"><el-select v-model="manualForm.decision"><el-option v-for="d in ['ARTICLE','VIDEO','HOLD','REJECT']" :key="d" :label="d" :value="d" /></el-select></el-form-item>
@@ -131,7 +133,7 @@
       <template #footer><el-button @click="manualVisible = false">取消</el-button><el-button type="primary" @click="submitManual">生成派生快照</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="decideVisible" title="生成 SnapshotDecision" width="560px">
+    <el-dialog v-model="decideVisible" title="生成选题决策" width="min(92vw, 560px)">
       <el-form :model="decideForm" label-width="90px">
         <el-form-item label="主题"><el-input :model-value="decideForm.topicTitle" disabled /></el-form-item>
         <el-form-item label="产品线"><el-select v-model="decideForm.line"><el-option label="ARTICLE" value="ARTICLE" /><el-option label="VIDEO" value="VIDEO" /></el-select></el-form-item>
@@ -146,13 +148,15 @@
 
 <script setup name="HeronTopicRadar" lang="ts">
 import {
-  createTopicSnapshot, decideSnapshotItem, ingestTopic, launchArticleFromDecision, launchVibeFromDecision,
+  createTopicSnapshot, decideSnapshotItem, getTopicSnapshot, ingestTopic, launchVibeFromDecision,
   listSnapshotDecisions, listTopicSnapshots, manualDecision, pageTopics
 } from '@/api/heron/topic';
 import type {
   Topic, TopicDecision, TopicPageQuery, TopicSnapshotItem, TopicSnapshotRow, TopicSnapshotView
 } from '@/api/heron/topic/types';
 import { utcText } from '../../shared/heron-time';
+import ArticleRunDialog from '../../article/work/ArticleRunDialog.vue';
+import { checkPermi } from '@/utils/permission';
 import modal from '@/plugins/modal';
 
 const router = useRouter();
@@ -163,7 +167,12 @@ const loading = ref(false);
 const decisionLoading = ref(false);
 const total = ref(0);
 const topics = ref<Topic[]>([]);
-const snapshots = ref<TopicSnapshotView[]>([]);
+const snapshots = ref<TopicSnapshotRow[]>([]);
+const snapshotItems = reactive(new Map<string, TopicSnapshotItem[]>());
+const loadingItems = reactive(new Set<string>());
+const freezing = ref(false);
+const articleVisible = ref(false);
+const articleDecision = ref<TopicDecision>();
 const decisions = ref<TopicDecision[]>([]);
 const activeSnapshotId = ref<string>('');
 const queryParams = reactive<TopicPageQuery>({ pageNum: 1, pageSize: 10 });
@@ -187,38 +196,57 @@ const loadTopics = async () => {
   }
 };
 
-const loadSnapshots = async () => {
-  const res = await listTopicSnapshots(20);
-  snapshots.value = res.data || [];
-  if (!activeSnapshotId.value && snapshots.value.length) await selectSnapshot(snapshots.value[0].snapshot.id);
-};
-
-const loadAll = async () => {
-  await Promise.all([loadTopics(), loadSnapshots()]);
-  if (activeSnapshotId.value) await loadDecisions(activeSnapshotId.value);
-};
-
-const selectSnapshot = async (snapshotId: string | number) => {
-  activeSnapshotId.value = String(snapshotId);
-  await loadDecisions(activeSnapshotId.value);
-};
-
-const loadDecisions = async (snapshotId: string) => {
-  decisionLoading.value = true;
+const onExpand = async (row: TopicSnapshotRow, expanded: TopicSnapshotRow[] | boolean) => {
+  const opened = Array.isArray(expanded) ? expanded.some(item => item.id === row.id) : expanded;
+  if (!opened || snapshotItems.has(row.id) || loadingItems.has(row.id)) return;
+  loadingItems.add(row.id);
   try {
-    const res = await listSnapshotDecisions(snapshotId);
-    decisions.value = res.data || [];
+    const { data } = await getTopicSnapshot(row.id);
+    if (data) snapshotItems.set(row.id, data.items);
   } finally {
-    decisionLoading.value = false;
+    loadingItems.delete(row.id);
   }
 };
 
-const createSnapshot = async () => {
-  const res = await createTopicSnapshot({ limit: 20 });
-  snapshots.value.unshift(res.data);
-  activeSnapshotId.value = res.data.snapshot.id;
-  await loadDecisions(activeSnapshotId.value);
-  modal.msgSuccess('快照已冻结');
+const loadAll = async () => {
+  const [, res] = await Promise.all([loadTopics(), listTopicSnapshots(20)]);
+  snapshots.value = res.data || [];
+  const current = snapshots.value.find(row => row.id === activeSnapshotId.value) || snapshots.value[0];
+  if (current) await loadDecisions(current.id);
+  else activeSnapshotId.value = '';
+};
+
+const loadDecisions = async (snapshotId: string) => {
+  activeSnapshotId.value = snapshotId;
+  decisions.value = [];
+  decisionLoading.value = true;
+  try {
+    const res = await listSnapshotDecisions(snapshotId);
+    if (activeSnapshotId.value === snapshotId) decisions.value = res.data || [];
+  } finally {
+    if (activeSnapshotId.value === snapshotId) decisionLoading.value = false;
+  }
+};
+
+const showSnapshot = async ({ snapshot, items }: TopicSnapshotView) => {
+  snapshots.value = [snapshot, ...snapshots.value.filter(row => row.id !== snapshot.id)];
+  snapshotItems.set(snapshot.id, items);
+  await loadDecisions(snapshot.id);
+};
+
+const createSnapshot = async (topicId?: string) => {
+  if (freezing.value) return;
+  freezing.value = true;
+  try {
+    const { data } = await createTopicSnapshot(topicId ? { topicIds: [topicId] } : { limit: 20 });
+    if (!data) return modal.msgWarning('未收到快照，请刷新列表');
+    await showSnapshot(data);
+    if (!data.items.length) return modal.msgWarning('暂无符合生产条件的选题');
+    if (topicId) openDecide(data.snapshot, data.items[0]);
+    else modal.msgSuccess('快照已冻结');
+  } finally {
+    freezing.value = false;
+  }
 };
 
 const submitIngest = async () => {
@@ -229,10 +257,11 @@ const submitIngest = async () => {
   await loadTopics();
 };
 
-const openManual = (row: Topic) => {
-  manualForm.topicId = String(row.id);
-  manualForm.snapshotId = activeSnapshotId.value || snapshots.value[0]?.snapshot.id || '';
-  manualForm.angle = row.title;
+const openManual = (snapshot: TopicSnapshotRow, row: TopicSnapshotItem) => {
+  manualForm.topicId = row.item.topicId;
+  manualForm.snapshotId = snapshot.id;
+  manualForm.decision = row.item.decision;
+  manualForm.angle = row.item.angle || row.topicTitle;
   manualForm.reason = '';
   manualVisible.value = true;
 };
@@ -244,8 +273,7 @@ const submitManual = async () => {
     angle: manualForm.angle, reason: manualForm.reason
   });
   manualVisible.value = false;
-  await loadSnapshots();
-  await selectSnapshot(res.data.snapshot.id);
+  if (res.data) await showSnapshot(res.data);
   modal.msgSuccess('派生快照已生成');
 };
 
@@ -266,25 +294,27 @@ const submitDecide = async () => {
   });
   decideVisible.value = false;
   await loadDecisions(decideForm.snapshotId);
-  modal.msgSuccess('SnapshotDecision 已冻结');
+  modal.msgSuccess('选题决策已冻结');
 };
 
-/**
- * 从冻结 Decision 直接启动：路由权威只在路径上的 decisionId，请求体不带正文 URL / 选择器，
- * 标题、来源、账号一律由后端取冻结快照/决策。成功后跳到对应生产线的项目详情页。
- */
-const launchFromDecision = async (row: TopicDecision) => {
+const openArticle = (row: TopicDecision) => {
+  articleDecision.value = row;
+  articleVisible.value = true;
+};
+
+const openArticleRun = (projectId: string, runId: string | null) => {
+  router.push({ path: '/heron/article-work', query: { projectId, runId: runId || undefined } });
+};
+
+const launchVideo = async (row: TopicDecision) => {
   launchingId.value = String(row.id);
   try {
-    const res = row.line === 'VIDEO'
-      ? await launchVibeFromDecision(row.id, {})
-      : await launchArticleFromDecision(row.id, {});
+    const res = await launchVibeFromDecision(row.id, {});
     const message = res.data.reused
       ? `已启动，正在复用 Run ${res.data.runId}，项目 ${res.data.projectId}`
       : `已启动 Run ${res.data.runId}，项目 ${res.data.projectId}`;
     modal.msgSuccess(message);
-    const detailPath = row.line === 'VIDEO' ? '/heron/project-studio' : '/heron/article-studio';
-    router.push({ path: detailPath, query: { projectId: String(res.data.projectId) } });
+    router.push({ path: '/heron/project-studio', query: { projectId: String(res.data.projectId) } });
   } finally {
     launchingId.value = '';
   }
@@ -294,10 +324,10 @@ onMounted(loadAll);
 </script>
 
 <style scoped>
-.toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .toolbar h3 { margin: 0 0 4px; }
 .toolbar p { margin: 0; color: #6b7280; font-size: 13px; }
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .title { font-weight: 600; }
 .muted { color: #6b7280; font-size: 12px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }

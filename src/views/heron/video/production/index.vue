@@ -19,7 +19,7 @@
               <el-option label="趋势证据" value="trend_insight" />
               <el-option label="知识证据" value="knowledge_explainer" />
               <el-option label="音乐视频" value="music_video" />
-              <el-option label="图文 V3 共享执行" value="article_v3" />
+              <el-option label="图文共享执行" value="article_v3" />
             </el-select>
           </el-form-item>
           <el-form-item label="状态" prop="status">
