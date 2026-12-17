@@ -29,4 +29,26 @@ describe('图文版本阅读预览', () => {
     expect(await render('not JSON')).toContain('无法预览');
     expect(await render('{"paragraphs":[]}')).toContain('无法预览');
   });
+
+  it('按素材引用定位冻结图，保留署名与许可，忽略外部图片和 SVG', async () => {
+    const snapshot = JSON.stringify({
+      title: '冻稿', cover_asset_id: '2',
+      paragraphs: [
+        { text: '先看云层', image: { asset_id: '1', caption: '云层' } },
+        { text: '再看降雨', image: { asset_id: '3', caption: '降雨' } },
+        { text: '最后看地面', image: { asset_id: '4', caption: '地面' } }
+      ]
+    });
+    const images = [
+      { assetId: '1', dataUrl: 'data:image/png;base64,QUJD', sourcePageUrl: 'https://example.org/1', aiGenerated: true },
+      { assetId: '2', dataUrl: 'data:image/jpeg;base64,REVG', creator: '作者甲', license: 'CC BY', licenseUrl: 'https://example.org/license' },
+      { assetId: '3', dataUrl: 'https://example.org/rain.jpg', creatorUrl: 'javascript:bad()' },
+      { assetId: '4', dataUrl: 'data:image/svg+xml;base64,QUJD' }
+    ];
+    const html = await renderToString(createSSRApp({ render: () => h(ArticlePreview, { snapshot, images }) }));
+    expect(html.match(/<img /g)).toHaveLength(2);
+    expect(html).toMatch(/jpeg;base64,REVG.*作者甲.*CC BY.*先看云层.*png;base64,QUJD.*云层.*AI 生成.*再看降雨/s);
+    expect(html).toContain('href="https://example.org/1"');
+    expect(html).not.toMatch(/rain\.jpg|javascript:|image\/svg/);
+  });
 });

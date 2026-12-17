@@ -80,6 +80,7 @@
           :project-id="activeProject.id"
           :run-id="selectedRunId"
           @updated="updateRun"
+          @preview="preview"
         />
       </el-card>
 
@@ -124,7 +125,7 @@
         <el-table-column label="时间" width="180"><template #default="{ row }">{{ timeText(row.createTime) }}</template></el-table-column>
         <el-table-column label="操作" width="168">
           <template #default="{ row }">
-            <el-button v-hasPermi="['heron:articleReview:query']" link type="primary" @click="preview(row as ArticleVersion)">预览审稿</el-button>
+            <el-button v-hasPermi="['heron:articleReview:query']" link type="primary" @click="preview(row.id)">预览审稿</el-button>
             <el-button link type="primary" @click="copy(row.id)">复制 ID</el-button>
           </template>
         </el-table-column>
@@ -251,11 +252,11 @@ const openCreateRun = (row: ArticleProject, intent = '') => {
   runCreateVisible.value = true;
 };
 
-const preview = (version: ArticleVersion) => {
+const preview = (versionId: string) => {
   if (!activeProject.value) return;
   versionDrawer.value = false;
   runDrawer.value = false;
-  router.push({ path: '/heron/article-studio', query: { projectId: activeProject.value.id, versionId: version.id } });
+  router.push({ path: '/heron/article-studio', query: { projectId: activeProject.value.id, versionId } });
 };
 
 const loadRun = async (row: ArticleRun) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createArticleProductionRun } from '@/api/heron/article';
+import { createArticleProductionRun, listArticlePreviewImages, reworkArticleRun } from '@/api/heron/article';
 import { launchArticleFromDecision } from '@/api/heron/topic';
 import request from '@/utils/request';
 
@@ -16,6 +16,16 @@ describe('图文生产启动', () => {
     await launchArticleFromDecision('42', { formatProfile: 'knowledge' });
     expect(request).toHaveBeenCalledWith({
       method: 'post', url: '/heron/topics/decisions/42/article-runs', data: { formatProfile: 'knowledge' }
+    });
+  });
+
+  it('预览只读指定版本图片，同篇修订只传版本号和有序正文', async () => {
+    const versionId = '1761400000000002203';
+    await listArticlePreviewImages(versionId);
+    expect(request).toHaveBeenCalledWith({ method: 'get', url: `/heron/article/versions/${versionId}/preview-images` });
+    await reworkArticleRun('42', '151', { versionId, paragraphs: ['首段', '修订段落'] });
+    expect(request).toHaveBeenCalledWith({
+      method: 'post', url: '/heron/article/projects/42/production-runs/151/rework', data: { versionId, paragraphs: ['首段', '修订段落'] }
     });
   });
 });

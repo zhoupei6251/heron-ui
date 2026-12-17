@@ -83,9 +83,29 @@
       </template>
       <el-empty v-if="!activeSnapshotId" description="在快照行点“查看决策”" />
       <el-table v-else v-loading="decisionLoading" :data="decisions" border>
-        <el-table-column prop="line" label="产品线" width="100" />
+        <el-table-column type="expand">
+          <template #default="{ row }">
+            <dl class="decision-detail">
+              <dt>读者收获</dt><dd>{{ row.readerPromise || '未记录' }}</dd>
+              <dt>风险说明</dt><dd>{{ row.riskFlags && row.riskFlags !== '[]' ? row.riskFlags : '未记录' }}</dd>
+              <dt>决策依据</dt><dd>{{ decisionReason(row as TopicDecision) || '未记录' }}</dd>
+              <dt>决策编号</dt><dd>{{ row.id }}</dd>
+            </dl>
+          </template>
+        </el-table-column>
+        <el-table-column label="产品线 / 来源" width="150">
+          <template #default="{ row }">
+            <div>{{ row.line === 'ARTICLE' ? '图文' : row.line === 'VIDEO' ? 'Vibe 视频' : row.line }}</div>
+            <span class="muted">{{ row.sourceType || '来源见冻结快照' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="accountId" label="账号" width="150" />
-        <el-table-column prop="decision" label="决策" width="110" />
+        <el-table-column label="决策" min-width="150">
+          <template #default="{ row }">
+            <div>{{ verdicts[row.decision] || row.decision }}</div>
+            <span v-if="row.decision !== 'ELIGIBLE'" class="muted">{{ decisionReason(row as TopicDecision) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="score" label="分数" width="90" />
         <el-table-column prop="angle" label="角度" min-width="240" show-overflow-tooltip />
         <el-table-column prop="angleHash" label="角度哈希" width="180"><template #default="{ row }">{{ short(row.angleHash) }}</template></el-table-column>
@@ -94,13 +114,13 @@
             <el-button
               v-if="row.line === 'VIDEO' && checkPermi(['heron:topic:reserve']) && checkPermi(['heron:newsWork:review'])"
               link type="primary"
-              :disabled="row.decision !== 'ELIGIBLE' || launchingId === row.id"
+              :loading="launchingId === String(row.id)" :disabled="row.decision !== 'ELIGIBLE' || !!launchingId"
               @click="launchVideo(row as TopicDecision)"
             >启动 Vibe</el-button>
             <el-button
               v-if="row.line === 'ARTICLE' && checkPermi(['heron:topic:reserve']) && checkPermi(['heron:articleProject:generate'])"
               link type="primary"
-              :disabled="row.decision !== 'ELIGIBLE' || launchingId === row.id"
+              :disabled="row.decision !== 'ELIGIBLE' || !!launchingId"
               @click="openArticle(row as TopicDecision)"
             >配置图文生产</el-button>
           </template>
@@ -112,12 +132,22 @@
 
     <el-dialog v-model="ingestVisible" title="接入主题" width="min(92vw, 640px)">
       <el-form :model="ingestForm" label-width="90px">
-        <el-form-item label="标题"><el-input v-model="ingestForm.title" maxlength="300" /></el-form-item>
+        <el-form-item label="标题" required><el-input v-model.trim="ingestForm.title" maxlength="300" /></el-form-item>
         <el-form-item label="题材"><el-input v-model="ingestForm.category" maxlength="64" /></el-form-item>
-        <el-form-item label="来源类型"><el-input v-model="ingestForm.sourceType" placeholder="HOT / RSS / KNOWLEDGE / DATA" /></el-form-item>
-        <el-form-item label="来源条目"><el-input v-model="ingestForm.sourceItemId" /></el-form-item>
-        <el-form-item label="来源链接"><el-input v-model="ingestForm.url" /></el-form-item>
-        <el-form-item label="发布方"><el-input v-model="ingestForm.publisher" /></el-form-item>
+        <el-form-item label="来源类型">
+          <el-select v-model="ingestForm.sourceType" filterable allow-create>
+            <el-option v-for="(label, id) in sources" :key="id" :label="label" :value="id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="来源条目">
+          <el-input v-model.trim="ingestForm.sourceItemId" maxlength="191" placeholder="原条目编号、数据集键或知识包编号" />
+          <span v-if="ingestForm.sourceType === 'KNOWLEDGE_PACK'" class="muted">知识包还需在来源解析时选定证据条目，整包无法直接生产。</span>
+        </el-form-item>
+        <el-form-item label="来源链接">
+          <el-input v-model.trim="ingestForm.url" maxlength="2048" placeholder="https://…" />
+          <span v-if="['HOT','RSS','NEWS'].includes(ingestForm.sourceType)" class="muted">新闻生产需要可追溯的 HTTPS 正文链接。</span>
+        </el-form-item>
+        <el-form-item label="发布方"><el-input v-model.trim="ingestForm.publisher" maxlength="200" /></el-form-item>
         <el-form-item label="热度"><el-input-number v-model="ingestForm.heat" :min="0" :precision="2" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="ingestVisible = false">取消</el-button><el-button type="primary" @click="submitIngest">写入</el-button></template>
@@ -137,7 +167,7 @@
       <el-form :model="decideForm" label-width="90px">
         <el-form-item label="主题"><el-input :model-value="decideForm.topicTitle" disabled /></el-form-item>
         <el-form-item label="产品线"><el-select v-model="decideForm.line"><el-option label="ARTICLE" value="ARTICLE" /><el-option label="VIDEO" value="VIDEO" /></el-select></el-form-item>
-        <el-form-item label="账号"><el-input v-model="decideForm.accountId" placeholder="toutiao-main" /></el-form-item>
+        <el-form-item label="账号" required><el-input v-model.trim="decideForm.accountId" maxlength="64" placeholder="填写该产品线的发布账号" /></el-form-item>
         <el-form-item label="角度"><el-input v-model="decideForm.angle" maxlength="500" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="decideVisible = false">取消</el-button><el-button type="primary" @click="submitDecide">冻结决策</el-button></template>
@@ -180,6 +210,20 @@ const ingestVisible = ref(false);
 const manualVisible = ref(false);
 const decideVisible = ref(false);
 const launchingId = ref<string>('');
+const sources = { HOT: '热点', RSS: 'RSS 订阅', NEWS: '新闻', DATASET: '数据集', TREND: '趋势快照', KNOWLEDGE_PACK: '知识包' };
+const verdicts: Record<string, string> = { ELIGIBLE: '可启动', HOLD: '暂缓', REJECT: '不通过' };
+const decisionReason = (row: TopicDecision) => {
+  try {
+    const reason = JSON.parse(row.reasonJson || '{}');
+    if (reason?.accountFitRejectCode === 'TOPIC_ACCOUNT_FIT') return '账号与选题适配度不足';
+    if (reason?.rejectCode) return String(reason.rejectCode);
+    if (Array.isArray(reason?.accountFitConflicts) && reason.accountFitConflicts.length) return reason.accountFitConflicts.join('、');
+    if (typeof reason?.accountFit === 'number') return `账号适配度 ${reason.accountFit}`;
+  } catch {
+    // 旧快照可能没有结构化原因，保留原决策。
+  }
+  return row.decision === 'ELIGIBLE' ? '' : '请核对快照建议、产品线与账号';
+};
 
 const ingestForm = reactive<Record<string, any>>({ title: '', category: '', sourceType: 'HOT', sourceItemId: '', url: '', publisher: '', heat: 0 });
 const manualForm = reactive<Record<string, any>>({ topicId: '', snapshotId: '', decision: 'ARTICLE', angle: '', reason: '' });
@@ -213,7 +257,10 @@ const loadAll = async () => {
   snapshots.value = res.data || [];
   const current = snapshots.value.find(row => row.id === activeSnapshotId.value) || snapshots.value[0];
   if (current) await loadDecisions(current.id);
-  else activeSnapshotId.value = '';
+  else {
+    activeSnapshotId.value = '';
+    decisions.value = [];
+  }
 };
 
 const loadDecisions = async (snapshotId: string) => {
@@ -307,6 +354,7 @@ const openArticleRun = (projectId: string, runId: string | null) => {
 };
 
 const launchVideo = async (row: TopicDecision) => {
+  if (launchingId.value || row.line !== 'VIDEO' || row.decision !== 'ELIGIBLE') return;
   launchingId.value = String(row.id);
   try {
     const res = await launchVibeFromDecision(row.id, {});
@@ -332,4 +380,6 @@ onMounted(loadAll);
 .muted { color: #6b7280; font-size: 12px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .mt-3 { margin-top: 12px; }
+.decision-detail { margin: 12px 20px; display: grid; grid-template-columns: 5em 1fr; gap: 8px; }
+.decision-detail dd { margin: 0; overflow-wrap: anywhere; }
 </style>

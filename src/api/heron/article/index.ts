@@ -4,6 +4,7 @@ import request from '@/utils/request';
 import type {
   ArticleFormatProfile,
   ArticlePageQuery,
+  ArticlePreviewImage,
   ArticleProject,
   ArticlePublication,
   ArticleReview,
@@ -76,6 +77,9 @@ export const listArticleTopicStrategies = (): AxiosPromise<ArticleTopicStrategy[
 export const createArticleProductionRun = (projectId: string | number, data: ArticleProductionInput): AxiosPromise<ArticleProductionReceipt> =>
   request({ url: `/heron/article/projects/${projectId}/production-runs`, method: 'post', data });
 
+export const reworkArticleRun = (projectId: string, runId: string, data: { versionId: string; paragraphs: string[] }): AxiosPromise<ArticleProductionReceipt> =>
+  request({ url: `/heron/article/projects/${projectId}/production-runs/${runId}/rework`, method: 'post', data });
+
 export const getArticleRun = (runId: string | number): AxiosPromise<ArticleRunView> =>
   request({ url: `/heron/article/runs/${runId}`, method: 'get' });
 
@@ -93,6 +97,9 @@ export const listArticleVersions = (projectId: string | number): AxiosPromise<Ar
 
 export const getArticleVersion = (versionId: string | number): AxiosPromise<ArticleVersion> =>
   request({ url: `/heron/article/versions/${versionId}`, method: 'get' });
+
+export const listArticlePreviewImages = (versionId: string | number): AxiosPromise<ArticlePreviewImage[]> =>
+  request({ url: `/heron/article/versions/${versionId}/preview-images`, method: 'get' });
 
 export const reviseArticleVersion = (versionId: string | number, data: Record<string, any>): AxiosPromise<ArticleVersion> =>
   request({ url: `/heron/article/versions/${versionId}/revisions`, method: 'post', data });

@@ -142,6 +142,7 @@ export interface ArticleVersion {
   contentSha256: string;
   reviewStatus: string;
   projectId?: string;
+  productionTaskId?: string;
   planArtifactId?: string;
   documentArtifactId?: string;
   previousVersionId?: string;
@@ -156,14 +157,38 @@ export interface ArticleSnapshot {
   paragraphs: Array<{ text: string; image?: { asset_id: string; caption: string; rights_status?: string } }>;
 }
 
+/** 冻结包内的图片，assetId 为稿件内引用，不能直接用作图片地址。 */
+export interface ArticlePreviewImage {
+  assetId: string;
+  dataUrl: string;
+  title?: string;
+  provider?: string;
+  creator?: string;
+  creatorUrl?: string;
+  sourcePageUrl?: string;
+  license?: string;
+  licenseUrl?: string;
+  attributionText?: string;
+  rightsStatus?: string;
+  aiGenerated?: boolean;
+}
+
+interface ArticleEvidenceSegment {
+  id: string;
+  segmentNo: number;
+  segmentText: string;
+  startOffset: number;
+  endOffset: number;
+}
+
 export interface EvidenceSnapshotView {
   snapshot?: { sourceUrl?: string };
-  segments?: Array<{ segmentNo: number; segmentText: string; startOffset: number; endOffset: number }>;
+  segments?: ArticleEvidenceSegment[];
 }
 
 export interface ClaimView {
-  claim: Record<string, any>;
-  evidence: Array<Record<string, any>>;
+  claim: { id: string; blockId: string; claimType: string; normalizedText: string; status: string };
+  evidence: Array<{ link: { segmentId: string; quote?: string }; segment?: ArticleEvidenceSegment }>;
 }
 
 export interface QualityDecision {

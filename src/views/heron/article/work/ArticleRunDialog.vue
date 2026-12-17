@@ -1,8 +1,9 @@
 <template>
-  <el-dialog v-model="visible" title="启动图文生产" width="min(92vw, 620px)" append-to-body :close-on-click-modal="false" @open="reset">
+  <el-dialog v-model="visible" title="启动图文生产" width="min(92vw, 680px)" append-to-body :close-on-click-modal="false" :show-close="!submitting" :close-on-press-escape="!submitting" @open="reset">
     <el-form :model="form" label-width="100px" :disabled="submitting" @submit.prevent>
       <template v-if="decision">
         <el-form-item label="冻结决策">{{ decision.accountId }} · {{ decision.angle || decision.id }}</el-form-item>
+        <el-form-item label="题材策略">按冻结选题、创作角度与证据类型自动判断</el-form-item>
         <el-form-item v-if="decision.readerPromise" label="读者收获">{{ decision.readerPromise }}</el-form-item>
         <el-form-item label="证据来源">{{ decision.sourceType || '由后端按快照读取' }} · 沿用快照中的来源与主题</el-form-item>
         <el-form-item v-if="isNews" label="正文选择器">
@@ -46,8 +47,26 @@
             <el-option value="" label="自动判断（按选题）" />
             <el-option v-for="item in topicStrategies" :key="item.id" :value="item.id" :label="item.label" />
           </el-select>
-          <p v-if="selectedStrategy?.editorialGoal" class="hint">{{ selectedStrategy.editorialGoal }}</p>
+          <p class="hint">{{ selectedStrategy?.editorialGoal || '由服务端按选题、创作角度和证据类型选择题材。' }}</p>
+          <dl v-if="selectedStrategy" class="plan">
+            <dt>读者</dt><dd>{{ selectedStrategy.reader }}</dd>
+            <dt>角度</dt><dd>{{ selectedStrategy.angle }}</dd>
+            <dt>行文</dt><dd>{{ selectedStrategy.narrative }}</dd>
+            <dt>证据</dt><dd>{{ selectedStrategy.evidence }}</dd>
+            <dt>配图</dt><dd>{{ selectedStrategy.images }}</dd>
+            <dt>适用格式</dt><dd>{{ selectedStrategy.applicableFormats.map(id => labels[id] || id).join('、') || '按证据选择' }}</dd>
+          </dl>
         </el-form-item>
+      </template>
+      <el-form-item label="文章格式">
+        <el-select v-model="form.formatProfile" clearable placeholder="根据选题和证据自动判断" :loading="loadingFormats">
+          <el-option v-for="profile in formats" :key="profile.id" :value="profile.id" :label="labels[profile.id] || profile.id" />
+        </el-select>
+        <p class="hint">{{ narrative || '研究阶段先核对来源，再按题材策划、写作与审稿。任务入队后可查看进度。' }}</p>
+      </el-form-item>
+      <details ref="advanced">
+        <summary>{{ decision ? '补充研究来源（可选）' : '高级选项与补充来源' }}</summary>
+        <template v-if="!decision">
         <el-form-item label="来源 ID">
           <el-input v-model.trim="form.sourceId" maxlength="19" placeholder="可选，数字 ID" />
         </el-form-item>
@@ -55,8 +74,9 @@
           <el-input v-model.trim="form.accountId" maxlength="64" placeholder="可空，沿用项目账号" />
         </el-form-item>
         <el-form-item label="图源链">
-          <el-input v-model.trim="form.provider" maxlength="64" placeholder="默认：pixabay,commons,openverse" />
+          <el-input v-model.trim="form.provider" maxlength="64" placeholder="可选，默认使用服务端图源配置" />
         </el-form-item>
+        </template>
         <el-form-item label="补充来源">
           <div class="supplements">
             <div v-for="(item, index) in supplements" :key="index" class="supplement-row">
@@ -70,13 +90,7 @@
             <el-button v-if="supplements.length < 2" link type="primary" @click="supplements.push({})">添加补充来源</el-button>
           </div>
         </el-form-item>
-      </template>
-      <el-form-item label="文章格式">
-        <el-select v-model="form.formatProfile" clearable placeholder="根据选题和证据自动判断" :loading="loadingFormats">
-          <el-option v-for="profile in formats" :key="profile.id" :value="profile.id" :label="labels[profile.id] || profile.id" />
-        </el-select>
-        <p class="hint">{{ narrative || '研究阶段先核对来源，再按题材策划、写作与审稿。任务入队后可查看进度。' }}</p>
-      </el-form-item>
+      </details>
     </el-form>
     <template #footer>
       <el-button :disabled="submitting" @click="visible = false">取消</el-button>
@@ -98,6 +112,7 @@ const emit = defineEmits<{ launched: [projectId: string, runId: string | null] }
 const form = ref<ArticleProductionInput>({ sourceType: 'news', topic: '' });
 const supplements = ref<ArticleSupplementarySource[]>([]);
 const entryText = ref('');
+const advanced = ref<HTMLDetailsElement>();
 const submitting = ref(false);
 const loadingFormats = ref(false);
 const formats = ref<ArticleFormatProfile[]>([]);
@@ -121,10 +136,7 @@ const resetEvidence = () => {
   entryText.value = '';
 };
 
-const reset = async () => {
-  form.value = { title: props.project?.title, intent: props.intent, sourceType: 'news', topic: '' };
-  supplements.value = [];
-  entryText.value = '';
+const loadFormats = async () => {
   if (!formats.value.length && !loadingFormats.value) {
     loadingFormats.value = true;
     try {
@@ -133,7 +145,10 @@ const reset = async () => {
       loadingFormats.value = false;
     }
   }
-  if (!topicStrategies.value.length && !loadingTopics.value) {
+};
+
+const loadStrategies = async () => {
+  if (!props.decision && !topicStrategies.value.length && !loadingTopics.value) {
     loadingTopics.value = true;
     try {
       topicStrategies.value = (await listArticleTopicStrategies()).data || [];
@@ -141,6 +156,14 @@ const reset = async () => {
       loadingTopics.value = false;
     }
   }
+};
+
+const reset = async () => {
+  form.value = { title: props.project?.title, intent: props.intent, sourceType: 'news', topic: '' };
+  supplements.value = [];
+  entryText.value = '';
+  if (advanced.value) advanced.value.open = false;
+  await Promise.allSettled([loadFormats(), loadStrategies()]);
 };
 
 const submit = async () => {
@@ -158,27 +181,30 @@ const submit = async () => {
       if (!input.entryIds.length) return modal.msgWarning('至少选择一个知识包条目');
       if (input.entryIds.length > 50 || input.entryIds.some(id => id.length > 128)) return modal.msgWarning('最多选择 50 个条目，每个 ID 不超过 128 字符');
     }
-    const supplementary: ArticleSupplementarySource[] = [];
-    for (const item of supplements.value) {
-      const url = item.url?.trim() || '';
-      const selector = item.selector?.trim() || '';
-      const publisher = item.publisher?.trim() || '';
-      if (!url && !selector && !publisher) continue;
-      if (!/^https:\/\/\S+$/.test(url) || !selector) return modal.msgWarning('补充来源需要 HTTPS 链接和正文选择器');
-      supplementary.push(publisher ? { url, selector, publisher } : { url, selector });
-    }
-    if (supplementary.length > 2) return modal.msgWarning('补充来源最多 2 个');
-    if (supplementary.length) input.supplementarySources = supplementary;
     if (!input.provider) delete input.provider;
     if (!input.accountId) delete input.accountId;
     if (!input.sourceId) delete input.sourceId;
     if (!input.topic) delete input.topic;
   }
+  const supplementary: ArticleSupplementarySource[] = [];
+  for (const item of supplements.value) {
+    const url = item.url?.trim() || '';
+    const selector = item.selector?.trim() || '';
+    const publisher = item.publisher?.trim() || '';
+    if (!url && !selector && !publisher) continue;
+    if (!/^https:\/\/\S+$/.test(url) || !selector) return modal.msgWarning('补充来源需要 HTTPS 链接和正文选择器');
+    if (url === input.url || supplementary.some(source => source.url === url)) return modal.msgWarning('补充来源不能与其他来源重复');
+    supplementary.push(publisher ? { url, selector, publisher } : { url, selector });
+  }
+  if (supplementary.length > 2) return modal.msgWarning('补充来源最多 2 个');
+  if (supplementary.length) input.supplementarySources = supplementary;
   submitting.value = true;
   try {
     // 雷达启动只带决策编号与可选编辑参数，不允许用表单内容覆盖冻结来源。
     const { data } = props.decision
-      ? await launchArticleFromDecision(props.decision.id, { formatProfile: input.formatProfile, selector: input.selector })
+      ? await launchArticleFromDecision(props.decision.id, {
+        formatProfile: input.formatProfile, selector: input.selector, supplementarySources: input.supplementarySources
+      })
       : await createArticleProductionRun(props.project!.id, input);
     if (!data?.projectId) return modal.msgWarning('未返回生产回执，请先核对运行历史');
     visible.value = false;
@@ -192,8 +218,15 @@ const submit = async () => {
 
 <style scoped>
 .hint { margin: 6px 0 0; color: var(--el-text-color-regular); line-height: 1.6; }
+summary { cursor: pointer; margin: 0 0 14px; }
+.plan { width: 100%; display: grid; grid-template-columns: 5em 1fr; gap: 6px 8px; line-height: 1.6; margin: 10px 0 0; }
+.plan dt { color: var(--el-text-color-secondary); }
+.plan dd { margin: 0; overflow-wrap: anywhere; }
 .supplements { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .supplement-row { display: flex; align-items: flex-start; gap: 8px; }
 .supplement-fields { display: grid; flex: 1; grid-template-columns: 1fr 1fr; gap: 6px; }
 .supplement-url { grid-column: 1 / -1; }
+@media (max-width: 540px) {
+  .supplement-fields { grid-template-columns: minmax(0, 1fr); }
+}
 </style>

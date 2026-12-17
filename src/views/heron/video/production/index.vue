@@ -68,7 +68,7 @@
       />
 
       <el-table v-loading="loading" border :data="tasks">
-        <el-table-column label="任务 ID" prop="taskId" min-width="180" show-overflow-tooltip />
+        <el-table-column label="任务 ID" prop="id" min-width="180" show-overflow-tooltip />
         <el-table-column label="执行队列" min-width="130">
           <template #default="{ row }">
             <span class="queue-cell">
@@ -92,12 +92,13 @@
         </el-table-column>
         <el-table-column label="进度" width="150">
           <template #default="{ row }">
-            <div class="progress-cell">
+            <div v-if="row.progress != null" class="progress-cell">
               <span class="progress-track">
                 <span class="progress-fill" :style="{ width: `${Math.min(100, Math.max(0, row.progress ?? 0))}%` }" />
               </span>
               <span class="progress-num">{{ row.progress ?? 0 }}%</span>
             </div>
+            <span v-else>—</span>
           </template>
         </el-table-column>
         <el-table-column label="尝试" prop="attemptNo" width="70" align="right" />
@@ -111,7 +112,7 @@
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row as ProductionTask)">详情</el-button>
             <el-dropdown
-              v-if="isProductionActive(row.status) && canCancel"
+              v-if="['queued', 'running'].includes(row.status) && canCancel(row as ProductionTask)"
               trigger="click"
               @command="() => handleCancel(row as ProductionTask)"
             >
@@ -138,7 +139,7 @@
       />
     </el-card>
 
-    <el-drawer v-model="detailDialog.visible" :title="detailDialog.title" size="760px" @closed="handleDetailClosed">
+    <el-drawer v-model="detailDialog.visible" :title="detailDialog.title" size="min(760px, 98vw)" @closed="handleDetailClosed">
       <div v-loading="detailLoading">
         <template v-if="detail">
           <el-descriptions :column="2" border>
@@ -155,12 +156,20 @@
               {{ productionStatusText[detail.status] || detail.status }}
             </el-descriptions-item>
             <el-descriptions-item label="阶段">{{ detail.stage || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="进度">{{ detail.progress ?? 0 }}%</el-descriptions-item>
+            <el-descriptions-item label="进度">{{ detail.progress == null ? '—' : detail.progress + '%' }}</el-descriptions-item>
             <el-descriptions-item label="尝试次数">{{ detail.attemptNo ?? '-' }}</el-descriptions-item>
             <el-descriptions-item label="版本">{{ detail.versionId || '-' }}</el-descriptions-item>
             <el-descriptions-item label="开始时间">{{ utcText(detail.startedAt) }}</el-descriptions-item>
             <el-descriptions-item label="结束时间">{{ utcText(detail.finishedAt) }}</el-descriptions-item>
           </el-descriptions>
+          <p>{{ productionNextStep(detail) }}</p>
+          <div v-if="detail.bizType === 'article_v3'" class="queue-cell">
+            <el-button v-hasPermi="['heron:articleProject:query']" plain @click="openArticle(detail)">查看图文项目</el-button>
+            <el-button
+              v-if="detail.status === 'succeeded' && detail.versionId && checkPermi(['heron:articleProject:query'])"
+              v-hasPermi="['heron:articleReview:query']" type="primary" @click="openArticle(detail, true)"
+            >预览本次成稿</el-button>
+          </div>
 
           <el-alert
             v-if="detail.errorReason"
@@ -173,7 +182,7 @@
           <template v-if="detail.runTasks && detail.runTasks.length">
             <h4 class="detail-heading">共享 DAG 子任务</h4>
             <el-table :data="detail.runTasks" border size="small">
-              <el-table-column label="节点" prop="nodeKey" min-width="150" />
+              <el-table-column label="节点" min-width="150"><template #default="{ row }">{{ row.nodeLabel || row.nodeKey }}</template></el-table-column>
               <el-table-column label="状态" prop="status" width="100" />
               <el-table-column label="尝试" width="70" align="right">
                 <template #default="{ row }">{{ row.attemptCount ?? 0 }}/{{ row.maxAttempts ?? '-' }}</template>
@@ -187,7 +196,7 @@
               <el-table-column label="错误" prop="errorCode" width="150" show-overflow-tooltip />
               <el-table-column label="操作" width="90" fixed="right">
                 <template #default="{ row }">
-                  <el-button v-if="row.retryable && canRetry" link type="primary" @click="retryNode(row as { id: string })">重试</el-button>
+                  <el-button v-if="canRetry && canRetryStage(detail.status, row.retryable)" link type="primary" :loading="retrying" @click="retryNode(row as { id: string })">重试</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -255,11 +264,12 @@ import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
 import { bucketText } from '../../analytics/buckets';
 import { utcText } from '../../shared/heron-time';
-import { isProductionActive, productionBizText, productionStatusTag, productionStatusText } from './task-state';
+import { canRetryStage, isProductionActive, productionBizText, productionNextStep, productionStatusTag, productionStatusText } from './task-state';
 
 const { loading, withLoading } = useLoading(true);
-const canRetry = computed(() => checkPermi(['heron:project:generate']) || checkPermi(['heron:articleProject:generate']));
-const canCancel = computed(() => checkPermi(['heron:production:cancel']) || checkPermi(['heron:articleProject:edit']));
+const router = useRouter();
+const retrying = ref(false);
+const canCancel = (task: ProductionTask) => checkPermi([task.bizType === 'article_v3' ? 'heron:articleProject:edit' : 'heron:production:cancel']);
 const { showSearch } = useSearchToggle();
 
 const queryFormRef = ref<ElFormInstance>();
@@ -277,6 +287,14 @@ const { dialog: detailDialog } = useDialogState('任务详情');
 const detailLoading = ref(false);
 const detail = ref<ProductionTask>();
 const detailTaskId = ref('');
+const canRetry = computed(() => checkPermi([detail.value?.bizType === 'article_v3' ? 'heron:articleProject:generate' : 'heron:project:generate']));
+
+const openArticle = (run: ProductionTask, preview = false) => {
+  detailDialog.visible = false;
+  router.push(preview
+    ? { path: '/heron/article-studio', query: { projectId: run.bizId, versionId: run.versionId } }
+    : { path: '/heron/article-work', query: { projectId: run.bizId, runId: run.id } });
+};
 
 const capabilityReasons = computed(() => {
   if (!capabilities.value) {
@@ -434,9 +452,18 @@ const handleDetailClosed = () => {
 };
 
 const retryNode = async (row: { id: string }) => {
-  await retryRunTask(row.id);
-  modal.msgSuccess('已重置该节点并触发重试');
-  await loadDetail(detailTaskId.value, true);
+  if (retrying.value || !detail.value || !canRetry.value) return;
+  const runId = detailTaskId.value;
+  retrying.value = true;
+  try {
+    await retryRunTask(row.id);
+    modal.msgSuccess('已提交重试');
+    if (detailDialog.visible && detailTaskId.value === runId) await loadDetail(runId, true);
+    await getList(true);
+  } finally {
+    retrying.value = false;
+    schedulePolling();
+  }
 };
 
 const handleCancel = async (row: ProductionTask) => {  try {

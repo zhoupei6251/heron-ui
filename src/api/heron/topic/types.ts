@@ -1,4 +1,5 @@
 import type { PageResult } from '@/api/types';
+import type { ArticleSupplementarySource } from '@/api/heron/article/types';
 
 /** Topic 分页查询；雪花 ID 一律字符串，避免 JS 精度丢失。 */
 export interface TopicPageQuery {
@@ -84,6 +85,7 @@ export interface Reservation {
 export interface ArticleLaunchCommand {
   formatProfile?: string;
   selector?: string;
+  supplementarySources?: ArticleSupplementarySource[];
   title?: string;
   accountId?: string;
   provider?: string;

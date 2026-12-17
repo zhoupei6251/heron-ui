@@ -8,13 +8,17 @@
             <el-select v-model="projectId" filterable placeholder="选择项目" class="w-[280px]" @change="loadAll">
               <el-option v-for="p in projects" :key="p.id" :label="p.title" :value="p.id" />
             </el-select>
-            <el-button v-hasPermi="['heron:articlePublish:prepare']" type="primary" plain icon="Plus" @click="prepareVisible = true">准备发布</el-button>
+            <el-button v-hasPermi="['heron:articlePublish:prepare']" type="primary" plain icon="Plus" :disabled="loading || !versions.length" @click="prepareVisible = true">准备发布</el-button>
             <el-button icon="Refresh" circle @click="loadAll" />
           </div>
         </div>
       </template>
 
-      <el-table v-loading="loading" :data="attempts" border>
+      <el-alert v-if="selectedVersion" type="info" :closable="false" class="mb-3" :title="`当前查看 v${selectedVersion.versionNo} 的发布记录`">
+        <el-button link type="primary" @click="selectedVersion = undefined">查看全部版本</el-button>
+      </el-alert>
+      <el-table v-loading="loading" :data="visibleAttempts" border>
+        <el-table-column prop="versionId" label="版本 ID" min-width="190" />
         <el-table-column label="尝试" min-width="230">
           <template #default="{ row }"><div class="mono">{{ row.id }}</div><div class="muted">{{ row.requestId }}</div></template>
         </el-table-column>
@@ -56,7 +60,7 @@
 
 <script setup name="HeronArticlePublish" lang="ts">
 import {
-  listArticleProjects, listArticleVersions, listPublishAttempts, preparePublish,
+  getArticleProject, listArticleProjects, listArticleVersions, listPublishAttempts, preparePublish,
   reconcilePublish, resolvePublish, submitPublish
 } from '@/api/heron/article';
 import type { ArticleProject, ArticleVersion, PublishAttempt } from '@/api/heron/article/types';
@@ -68,6 +72,11 @@ const loading = ref(false);
 const projects = ref<ArticleProject[]>([]);
 const versions = ref<ArticleVersion[]>([]);
 const attempts = ref<PublishAttempt[]>([]);
+const selectedVersion = ref<ArticleVersion>();
+const visibleAttempts = computed(() => selectedVersion.value
+  ? attempts.value.filter(row => String(row.versionId) === String(selectedVersion.value?.id))
+  : attempts.value);
+const route = useRoute();
 const projectId = ref<string | number>('');
 const prepareVisible = ref(false);
 const resolveVisible = ref(false);
@@ -82,16 +91,27 @@ const loadProjects = async () => {
   projects.value = res.data?.rows || [];
 };
 
+let loadNo = 0;
 const loadAll = async () => {
   if (!projectId.value) return;
+  const request = ++loadNo;
+  const id = projectId.value;
+  const requested = String(route.query.projectId) === String(id) ? route.query.versionId : undefined;
+  versions.value = [];
+  attempts.value = [];
+  selectedVersion.value = undefined;
+  prepareForm.versionId = '';
   loading.value = true;
   try {
-    const [v, a] = await Promise.all([listArticleVersions(projectId.value), listPublishAttempts(projectId.value)]);
+    const [v, a] = await Promise.all([listArticleVersions(id), listPublishAttempts(id)]);
+    if (request !== loadNo || id !== projectId.value) return;
     versions.value = v.data || [];
     attempts.value = a.data || [];
-    prepareForm.versionId = versions.value[0]?.id || '';
+    selectedVersion.value = versions.value.find(v => String(v.id) === requested);
+    if (requested && !selectedVersion.value) return modal.msgWarning('指定的稿件版本不属于当前项目，请重新核对版本');
+    prepareForm.versionId = (selectedVersion.value || versions.value[0])?.id || '';
   } finally {
-    loading.value = false;
+    if (request === loadNo) loading.value = false;
   }
 };
 
@@ -136,7 +156,21 @@ const submitResolve = async () => {
   await loadAll();
 };
 
-onMounted(loadProjects);
+watch(() => route.fullPath, async path => {
+  if (!route.path.endsWith('/article-publish')) return;
+  const requested = route.query.projectId;
+  prepareVisible.value = false;
+  resolveVisible.value = false;
+  await loadProjects();
+  if (path !== route.fullPath || typeof requested !== 'string' || !/^[1-9]\d{0,18}$/.test(requested)) return;
+  if (!projects.value.some(p => String(p.id) === requested)) {
+    const { data } = await getArticleProject(requested);
+    if (!data || path !== route.fullPath) return;
+    projects.value.unshift(data);
+  }
+  projectId.value = requested;
+  await loadAll();
+}, { immediate: true });
 </script>
 
 <style scoped>

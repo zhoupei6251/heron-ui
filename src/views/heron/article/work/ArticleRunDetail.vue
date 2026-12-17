@@ -3,6 +3,10 @@
     <div class="heading">
       <strong>任务 {{ runId }} · {{ detail ? productionStatusText[detail.status] : '阶段详情' }}</strong>
       <el-button
+        v-if="detail?.status === 'succeeded' && detail.versionId"
+        v-hasPermi="['heron:articleReview:query']" type="primary" size="small" @click="emit('preview', detail.versionId)"
+      >预览本次成稿</el-button>
+      <el-button
         v-if="detail && ['queued', 'running'].includes(detail.status)"
         v-hasPermi="['heron:articleProject:edit']" type="danger" plain size="small" :loading="busy" @click="cancel"
       >取消生产</el-button>
@@ -10,6 +14,11 @@
     <el-alert v-if="error" :title="error" type="error" :closable="false" />
     <template v-if="detail">
       <el-alert v-if="detail.errorReason || detail.errorCode" :title="detail.errorReason || detail.errorCode" type="warning" :closable="false" />
+      <p>{{ productionNextStep(detail) }}</p>
+      <p v-if="detail.runTasks?.length" class="hint">
+        共 {{ detail.runTasks.length }} 个阶段，已成功 {{ detail.runTasks.filter(task => task.status === 'succeeded').length }} 个
+        · 开始 {{ utcText(detail.startedAt) }} · 结束 {{ utcText(detail.finishedAt) }}
+      </p>
       <p v-if="isProductionActive(detail.status)" class="hint">当前任务每 5 秒自动刷新，阶段状态以服务端回执为准。</p>
       <el-table :data="detail.runTasks || []" border size="small" empty-text="暂无阶段记录">
         <el-table-column prop="sequence" label="#" width="48" />
@@ -26,7 +35,13 @@
           </template>
         </el-table-column>
         <el-table-column label="阶段耗时" width="96"><template #default="{ row }">{{ elapsed(row as RunTask) }}</template></el-table-column>
-        <el-table-column label="尝试" width="70"><template #default="{ row }">{{ row.attemptCount }}/{{ row.maxAttempts }}</template></el-table-column>
+        <el-table-column label="尝试历史" width="90">
+          <template #default="{ row }">
+            <el-button link type="primary" :aria-label="`查看${row.nodeLabel || row.nodeKey}尝试历史`" @click="openTask(row as RunTask)">
+              {{ row.attemptCount }}/{{ row.maxAttempts }}
+            </el-button>
+          </template>
+        </el-table-column>
         <el-table-column label="输入 / 输出指纹" min-width="150">
           <template #default="{ row }">
             <div class="hint">{{ row.inputHash?.slice(0, 16) || '—' }}</div>
@@ -37,7 +52,7 @@
           <template #default="{ row }">
             {{ row.errorReason || row.errorCode || '—' }}
             <el-button
-              v-if="row.retryable && ['failed', 'cancelled'].includes(detail.status)"
+              v-if="canRetryStage(detail.status, row.retryable)"
               v-hasPermi="['heron:articleProject:generate']" link type="primary" :loading="busy" @click="retry(row as RunTask)"
             >重试此阶段</el-button>
           </template>
@@ -55,6 +70,23 @@
       </el-table>
     </template>
     <el-skeleton v-else-if="!error" :rows="3" animated />
+    <el-dialog v-model="taskVisible" title="阶段尝试历史" width="min(92vw, 880px)" append-to-body destroy-on-close>
+      <el-skeleton v-if="taskLoading" :rows="3" animated />
+      <template v-else-if="taskDetail">
+        <strong>{{ taskDetail.task.nodeKey }} · {{ taskDetail.task.executorKey }}</strong>
+        <el-table :data="taskDetail.attempts" size="small" border empty-text="该阶段尚无尝试记录">
+          <el-table-column prop="attemptNo" label="#" width="42" />
+          <el-table-column prop="status" label="状态" min-width="90" />
+          <el-table-column label="模型 / 执行器" min-width="140"><template #default="{ row }">{{ row.model || row.executorKey }}</template></el-table-column>
+          <el-table-column prop="promptVersion" label="提示词版本" min-width="105" />
+          <el-table-column label="耗时（ms）" min-width="100"><template #default="{ row }">{{ row.elapsedMs ?? '—' }}</template></el-table-column>
+          <el-table-column label="失败原因" min-width="180"><template #default="{ row }">{{ row.errorReason || row.errorCode || '—' }}</template></el-table-column>
+        </el-table>
+        <details v-if="taskDetail.task.inputSnapshot"><summary>本阶段输入快照</summary><pre>{{ taskDetail.task.inputSnapshot }}</pre></details>
+        <details v-if="taskDetail.task.outputSnapshot"><summary>本阶段输出快照</summary><pre>{{ taskDetail.task.outputSnapshot }}</pre></details>
+      </template>
+      <p v-else>未能读取本次生产的阶段记录，请关闭后重试。</p>
+    </el-dialog>
   </section>
 </template>
 
@@ -62,22 +94,41 @@
 import { useDocumentVisibility } from '@vueuse/core';
 import { cancelProduction, getProduction } from '@/api/heron/production';
 import type { ProductionTask } from '@/api/heron/production/types';
-import { retryRunTask } from '@/api/heron/run';
-import type { RunTask } from '@/api/heron/run/types';
+import { getRunTask, retryRunTask } from '@/api/heron/run';
+import type { RunTask, RunTaskDetail } from '@/api/heron/run/types';
 import modal from '@/plugins/modal';
 import { utcText } from '../../shared/heron-time';
-import { isProductionActive, productionStatusText } from '../../video/production/task-state';
+import { canRetryStage, isProductionActive, productionNextStep, productionStatusText } from '../../video/production/task-state';
 import { runTaskStatusText } from '../../video/project/status';
 
 const props = defineProps<{ projectId: string; runId: string }>();
-const emit = defineEmits<{ updated: [run: ProductionTask] }>();
+const emit = defineEmits<{ updated: [run: ProductionTask]; preview: [versionId: string] }>();
 const detail = ref<ProductionTask>();
 const error = ref('');
 const busy = ref(false);
+const taskDetail = ref<RunTaskDetail>();
+const taskVisible = ref(false);
+const taskLoading = ref(false);
+let taskRequest = 0;
+const openTask = async (row: RunTask) => {
+  const request = ++taskRequest;
+  taskLoading.value = true;
+  taskVisible.value = true;
+  taskDetail.value = undefined;
+  try {
+    const { data } = await getRunTask(row.id);
+    if (request === taskRequest && data?.task && String(data.task.id) === String(row.id)
+      && String(data.task.runId) === String(props.runId) && String(data.task.projectId) === String(props.projectId)) {
+      taskDetail.value = data;
+    }
+  } finally {
+    if (request === taskRequest) taskLoading.value = false;
+  }
+};
 const active = ref(true);
 const visibility = useDocumentVisibility();
 onActivated(() => { active.value = true; });
-onDeactivated(() => { active.value = false; });
+onDeactivated(() => { active.value = false; taskVisible.value = false; });
 
 const elapsed = (task: RunTask) => {
   if (!task.startedAt) return '—';
@@ -116,7 +167,7 @@ watch([active, visibility, busy], ([enabled, state, submitting], _, onCleanup) =
 }, { immediate: true });
 
 const retry = async (task: RunTask) => {
-  if (busy.value || !task.retryable) return;
+  if (busy.value || !detail.value || !canRetryStage(detail.value.status, task.retryable)) return;
   busy.value = true;
   try {
     await retryRunTask(task.id);
@@ -144,4 +195,6 @@ const cancel = async () => {
 .run-detail { margin-top: 18px; }
 .heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .hint { color: var(--el-text-color-regular); font-size: 12px; }
+summary { margin-top: 12px; cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 38vh; overflow: auto; }
 </style>
