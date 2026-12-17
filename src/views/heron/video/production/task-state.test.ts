@@ -24,7 +24,7 @@ describe('task status', () => {
   });
 
   it('没有阶段回执时不猜测下一步，外部结果未知时引导人工复核', () => {
-    const run: ProductionTask = { id: '1', bizType: 'article_v3', bizId: '42', status: 'running' };
+    const run: ProductionTask = { id: '1', bizType: 'article_line', bizId: '42', status: 'running' };
     expect(productionNextStep(run)).toContain('等待');
     expect(productionNextStep({ ...run, status: 'failed', errorCode: 'external_outcome_unknown' })).toContain('人工核查');
     expect(productionNextStep({ ...run, status: 'succeeded', versionId: '2' })).toContain('已生成版本');

@@ -51,5 +51,5 @@ export const productionBizText: Record<string, string> = {
   knowledge_explainer: '知识证据',
   vibe_video: 'Vibe 知识视频',
   music_video: '音乐视频',
-  article_v3: '图文共享执行'
+  article_line: '图文共享执行'
 };

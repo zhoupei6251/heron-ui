@@ -151,7 +151,7 @@ watch([active, visibility, busy], ([enabled, state, submitting], _, onCleanup) =
     try {
       const { data } = await getProduction(props.runId);
       if (stale) return;
-      if (data?.bizType !== 'article_v3' || String(data.bizId) !== String(props.projectId) || String(data.id) !== String(props.runId)) {
+      if (data?.bizType !== 'article_line' || String(data.bizId) !== String(props.projectId) || String(data.id) !== String(props.runId)) {
         error.value = '任务与图文项目不匹配，请刷新运行历史。';
         return;
       }

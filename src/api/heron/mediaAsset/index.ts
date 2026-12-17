@@ -30,7 +30,7 @@ export const delMediaAsset = (assetIds: string | number | Array<string | number>
   return request({ url: '/heron/mediaAsset/' + assetIds, method: 'delete' });
 };
 
-/** V2 场景选材契约；缺素材返回 TEXT_ONLY 与空 imageValue，不返回空帧。 */
+/** 场景选材契约；缺素材返回 TEXT_ONLY 与空 imageValue，不返回空帧。 */
 export const selectMediaAsset = (data: MediaAssetSelectionRequest): AxiosPromise<MediaAssetSelection> => {
   return request({ url: '/heron/mediaAsset/select', method: 'post', data });
 };

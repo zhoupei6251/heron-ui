@@ -7,7 +7,7 @@ export type ProductionBizType =
   | 'knowledge_explainer'
   | 'vibe_video'
   | 'music_video'
-  | 'article_v3';
+  | 'article_line';
 
 export type ProductionStatus = 'queued' | 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled';
 

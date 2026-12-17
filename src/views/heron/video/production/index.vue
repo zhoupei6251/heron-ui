@@ -19,7 +19,7 @@
               <el-option label="趋势证据" value="trend_insight" />
               <el-option label="知识证据" value="knowledge_explainer" />
               <el-option label="音乐视频" value="music_video" />
-              <el-option label="图文共享执行" value="article_v3" />
+              <el-option label="图文共享执行" value="article_line" />
             </el-select>
           </el-form-item>
           <el-form-item label="状态" prop="status">
@@ -151,7 +151,7 @@
               {{ detail.evidenceSource ? evidenceSourceText(detail.evidenceSource) : '-' }}
             </el-descriptions-item>
             <el-descriptions-item label="对象 ID">{{ detail.bizId }}</el-descriptions-item>
-            <el-descriptions-item label="项目类型">{{ detail.projectType || (detail.bizType === 'article_v3' ? 'ARTICLE' : 'VIDEO') }}</el-descriptions-item>
+            <el-descriptions-item label="项目类型">{{ detail.projectType || (detail.bizType === 'article_line' ? 'ARTICLE' : 'VIDEO') }}</el-descriptions-item>
             <el-descriptions-item label="状态">
               {{ productionStatusText[detail.status] || detail.status }}
             </el-descriptions-item>
@@ -163,7 +163,7 @@
             <el-descriptions-item label="结束时间">{{ utcText(detail.finishedAt) }}</el-descriptions-item>
           </el-descriptions>
           <p>{{ productionNextStep(detail) }}</p>
-          <div v-if="detail.bizType === 'article_v3'" class="queue-cell">
+          <div v-if="detail.bizType === 'article_line'" class="queue-cell">
             <el-button v-hasPermi="['heron:articleProject:query']" plain @click="openArticle(detail)">查看图文项目</el-button>
             <el-button
               v-if="detail.status === 'succeeded' && detail.versionId && checkPermi(['heron:articleProject:query'])"
@@ -269,7 +269,7 @@ import { canRetryStage, isProductionActive, productionBizText, productionNextSte
 const { loading, withLoading } = useLoading(true);
 const router = useRouter();
 const retrying = ref(false);
-const canCancel = (task: ProductionTask) => checkPermi([task.bizType === 'article_v3' ? 'heron:articleProject:edit' : 'heron:production:cancel']);
+const canCancel = (task: ProductionTask) => checkPermi([task.bizType === 'article_line' ? 'heron:articleProject:edit' : 'heron:production:cancel']);
 const { showSearch } = useSearchToggle();
 
 const queryFormRef = ref<ElFormInstance>();
@@ -287,7 +287,7 @@ const { dialog: detailDialog } = useDialogState('任务详情');
 const detailLoading = ref(false);
 const detail = ref<ProductionTask>();
 const detailTaskId = ref('');
-const canRetry = computed(() => checkPermi([detail.value?.bizType === 'article_v3' ? 'heron:articleProject:generate' : 'heron:project:generate']));
+const canRetry = computed(() => checkPermi([detail.value?.bizType === 'article_line' ? 'heron:articleProject:generate' : 'heron:project:generate']));
 
 const openArticle = (run: ProductionTask, preview = false) => {
   detailDialog.visible = false;

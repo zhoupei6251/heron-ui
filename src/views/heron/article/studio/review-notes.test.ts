@@ -45,7 +45,7 @@ describe('审稿分流', () => {
   });
 
   it('只能修订同项目、同一成功任务的最新冻结版本', () => {
-    const run: ProductionTask = { id: '33', bizId: '42', versionId: version.id, status: 'succeeded', bizType: 'article_v3' };
+    const run: ProductionTask = { id: '33', bizId: '42', versionId: version.id, status: 'succeeded', bizType: 'article_line' };
     expect(isFrozenRun(run, '42', version, version.id)).toBe(true);
     expect(isFrozenRun(run, '42', version, 'newer')).toBe(false);
     for (const changed of [{ id: '34' }, { bizId: '43' }, { status: 'failed' }, { versionId: '1' }, { bizType: 'vibe_video' }] as const) {

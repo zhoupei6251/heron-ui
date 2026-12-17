@@ -13,7 +13,7 @@ export function parseArticle(snapshot: string) {
 
 export function isFrozenRun(run: ProductionTask, projectId: string, version: Pick<ArticleVersion, 'id' | 'productionTaskId'>, latestVersionId?: string) {
   return !!latestVersionId && String(latestVersionId) === String(version.id)
-    && run.bizType === 'article_v3' && run.status === 'succeeded' && String(run.id) === String(version.productionTaskId)
+    && run.bizType === 'article_line' && run.status === 'succeeded' && String(run.id) === String(version.productionTaskId)
     && String(run.bizId) === String(projectId) && String(run.versionId) === String(version.id);
 }
 

@@ -63,7 +63,7 @@ export interface MediaAssetGate {
 }
 
 /**
- * imageValue 选中时是 OSS 源地址，V2 落盘后替换为模板相对文件名；
+ * imageValue 选中时是 OSS 源地址，落盘后替换为模板相对文件名；
  * TEXT_ONLY 时为空串，模板据此关闭图片区。
  */
 export interface MediaAssetSelection {

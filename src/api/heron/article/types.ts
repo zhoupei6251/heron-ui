@@ -98,7 +98,7 @@ export interface ArticleProductionReceipt {
   projectId: string;
   runId: string;
   status: string;
-  bizType: 'article_v3';
+  bizType: 'article_line';
 }
 
 export interface ArticleRun {
@@ -311,8 +311,8 @@ export interface EvalCase {
   datasetVersion: string;
   category: string;
   pairKey: string;
-  v1VersionId?: string;
-  v2VersionId?: string;
+  baselineVersionId?: string;
+  candidateVersionId?: string;
   blindLabel: string;
   humanLabel?: string;
   status: string;
@@ -324,9 +324,9 @@ export interface EvalSummary {
   total: number;
   labeled: number;
   pending: number;
-  v1Wins: number;
-  v2Wins: number;
+  baselineWins: number;
+  candidateWins: number;
   ties: number;
-  v2WinRate: number;
+  candidateWinRate: number;
   confidence: string;
 }
