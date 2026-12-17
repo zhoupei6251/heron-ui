@@ -115,7 +115,7 @@
               v-if="row.line === 'VIDEO' && checkPermi(['heron:topic:reserve']) && checkPermi(['heron:newsWork:review'])"
               link type="primary"
               :loading="launchingId === String(row.id)" :disabled="row.decision !== 'ELIGIBLE' || !!launchingId"
-              @click="launchVideo(row as TopicDecision)"
+              @click="openVideo(row as TopicDecision)"
             >启动 Vibe</el-button>
             <el-button
               v-if="row.line === 'ARTICLE' && checkPermi(['heron:topic:reserve']) && checkPermi(['heron:articleProject:generate'])"
@@ -129,6 +129,26 @@
     </el-card>
 
     <ArticleRunDialog v-model="articleVisible" :decision="articleDecision" @launched="openArticleRun" />
+
+    <el-dialog v-model="vibeVisible" title="启动 Vibe 视频" width="min(92vw, 560px)" append-to-body>
+      <el-descriptions v-if="vibeDecision" :column="1" border size="small">
+        <el-descriptions-item label="冻结决策">{{ vibeDecision.accountId }} · {{ vibeDecision.angle || vibeDecision.id }}</el-descriptions-item>
+        <el-descriptions-item label="来源类型">{{ vibeDecision.sourceType || '见冻结快照' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-form label-width="90px" class="vibe-form">
+        <el-form-item label="视频题材">
+          <el-select v-model="vibeGenre" placeholder="按冻结来源类型自动路由">
+            <el-option value="" label="自动（按冻结来源类型路由）" />
+            <el-option v-for="item in vibeGenres" :key="item.value" :value="item.value" :label="item.label" />
+          </el-select>
+          <p class="muted">来源类型决定证据形态：新闻→NEWS_EXPLAINER、数据集→DATA_BOARD、趋势→TREND_INSIGHT、知识包→KNOWLEDGE_EXPLAINER；人工指定题材必须与来源类型自洽。</p>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="!!launchingId" @click="vibeVisible = false">取消</el-button>
+        <el-button type="primary" :loading="!!launchingId" @click="confirmLaunchVideo">启动生产</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="ingestVisible" title="接入主题" width="min(92vw, 640px)">
       <el-form :model="ingestForm" label-width="90px">
@@ -203,6 +223,15 @@ const loadingItems = reactive(new Set<string>());
 const freezing = ref(false);
 const articleVisible = ref(false);
 const articleDecision = ref<TopicDecision>();
+const vibeVisible = ref(false);
+const vibeDecision = ref<TopicDecision>();
+const vibeGenre = ref('');
+const vibeGenres = [
+  { value: 'NEWS_EXPLAINER', label: 'NEWS_EXPLAINER · 新闻解释' },
+  { value: 'DATA_BOARD', label: 'DATA_BOARD · 数据看板' },
+  { value: 'TREND_INSIGHT', label: 'TREND_INSIGHT · 趋势洞察' },
+  { value: 'KNOWLEDGE_EXPLAINER', label: 'KNOWLEDGE_EXPLAINER · 知识解释' }
+];
 const decisions = ref<TopicDecision[]>([]);
 const activeSnapshotId = ref<string>('');
 const queryParams = reactive<TopicPageQuery>({ pageNum: 1, pageSize: 10 });
@@ -353,11 +382,23 @@ const openArticleRun = (projectId: string, runId: string | null) => {
   router.push({ path: '/heron/article-work', query: { projectId, runId: runId || undefined } });
 };
 
+const openVideo = (row: TopicDecision) => {
+  if (row.line !== 'VIDEO' || row.decision !== 'ELIGIBLE') return;
+  vibeDecision.value = row;
+  vibeGenre.value = '';
+  vibeVisible.value = true;
+};
+
+const confirmLaunchVideo = async () => {
+  if (vibeDecision.value) await launchVideo(vibeDecision.value);
+};
+
 const launchVideo = async (row: TopicDecision) => {
   if (launchingId.value || row.line !== 'VIDEO' || row.decision !== 'ELIGIBLE') return;
   launchingId.value = String(row.id);
   try {
-    const res = await launchVibeFromDecision(row.id, {});
+    const res = await launchVibeFromDecision(row.id, vibeGenre.value ? { genre: vibeGenre.value as 'NEWS_EXPLAINER' | 'DATA_BOARD' | 'TREND_INSIGHT' | 'KNOWLEDGE_EXPLAINER' } : {});
+    vibeVisible.value = false;
     const message = res.data.reused
       ? `已启动，正在复用 Run ${res.data.runId}，项目 ${res.data.projectId}`
       : `已启动 Run ${res.data.runId}，项目 ${res.data.projectId}`;
@@ -373,6 +414,8 @@ onMounted(loadAll);
 
 <style scoped>
 .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.vibe-form { margin-top: 14px; }
+.vibe-form .muted { margin: 6px 0 0; line-height: 1.5; }
 .toolbar h3 { margin: 0 0 4px; }
 .toolbar p { margin: 0; color: #6b7280; font-size: 13px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }

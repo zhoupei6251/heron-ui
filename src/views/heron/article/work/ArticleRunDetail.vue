@@ -74,6 +74,17 @@
       <el-skeleton v-if="taskLoading" :rows="3" animated />
       <template v-else-if="taskDetail">
         <strong>{{ taskDetail.task.nodeKey }} · {{ taskDetail.task.executorKey }}</strong>
+        <el-alert
+          v-if="taskVerdict"
+          :title="`审核终态：${verdictLabels[taskVerdict.state] || taskVerdict.state}`"
+          :type="verdictTag(taskVerdict.state)" :closable="false" class="verdict"
+        >
+          <div>{{ taskVerdict.reason }}</div>
+          <div>阻断 {{ taskVerdict.blockingIssues ?? 0 }} 项 · 非阻断建议 {{ taskVerdict.warningIssues ?? 0 }} 项</div>
+          <ul v-if="taskVerdict.nextActions?.length">
+            <li v-for="action in taskVerdict.nextActions" :key="action">{{ action }}</li>
+          </ul>
+        </el-alert>
         <el-table :data="taskDetail.attempts" size="small" border empty-text="该阶段尚无尝试记录">
           <el-table-column prop="attemptNo" label="#" width="42" />
           <el-table-column prop="status" label="状态" min-width="90" />
@@ -109,6 +120,29 @@ const busy = ref(false);
 const taskDetail = ref<RunTaskDetail>();
 const taskVisible = ref(false);
 const taskLoading = ref(false);
+interface GateVerdict {
+  state: string;
+  reason?: string;
+  nextActions?: string[];
+  blockingIssues?: number;
+  warningIssues?: number;
+}
+const verdictLabels: Record<string, string> = {
+  READY: '可发布 READY', READY_WITH_WARNINGS: '可发布·带警告 READY_WITH_WARNINGS',
+  NEEDS_REVIEW: '需人工复核 NEEDS_REVIEW', BLOCKED: '阻断 BLOCKED'
+};
+const verdictTag = (state?: string): 'success' | 'warning' | 'error' => state === 'READY' ? 'success'
+  : state === 'READY_WITH_WARNINGS' || state === 'NEEDS_REVIEW' ? 'warning' : 'error';
+const taskVerdict = computed<GateVerdict | null>(() => {
+  const raw = taskDetail.value?.task.outputSnapshot;
+  if (!raw) return null;
+  try {
+    const verdict = JSON.parse(raw)?.verdict;
+    return verdict && typeof verdict.state === 'string' ? verdict as GateVerdict : null;
+  } catch {
+    return null;
+  }
+});
 let taskRequest = 0;
 const openTask = async (row: RunTask) => {
   const request = ++taskRequest;
@@ -195,6 +229,7 @@ const cancel = async () => {
 .run-detail { margin-top: 18px; }
 .heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .hint { color: var(--el-text-color-regular); font-size: 12px; }
+.verdict { margin: 10px 0 12px; }
 summary { margin-top: 12px; cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 38vh; overflow: auto; }
 </style>

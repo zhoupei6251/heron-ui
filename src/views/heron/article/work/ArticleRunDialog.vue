@@ -3,7 +3,6 @@
     <el-form :model="form" label-width="100px" :disabled="submitting" @submit.prevent>
       <template v-if="decision">
         <el-form-item label="冻结决策">{{ decision.accountId }} · {{ decision.angle || decision.id }}</el-form-item>
-        <el-form-item label="题材策略">按冻结选题、创作角度与证据类型自动判断</el-form-item>
         <el-form-item v-if="decision.readerPromise" label="读者收获">{{ decision.readerPromise }}</el-form-item>
         <el-form-item label="证据来源">{{ decision.sourceType || '由后端按快照读取' }} · 沿用快照中的来源与主题</el-form-item>
         <el-form-item v-if="isNews" label="正文选择器">
@@ -42,22 +41,23 @@
         <el-form-item label="创作角度">
           <el-input v-model.trim="form.intent" type="textarea" :rows="2" maxlength="500" placeholder="希望为哪些读者讲清什么问题？留空交给策划" />
         </el-form-item>
-        <el-form-item label="题材策略">
-          <el-select v-model="form.topic" :loading="loadingTopics">
-            <el-option value="" label="自动判断（按选题）" />
-            <el-option v-for="item in topicStrategies" :key="item.id" :value="item.id" :label="item.label" />
-          </el-select>
-          <p class="hint">{{ selectedStrategy?.editorialGoal || '由服务端按选题、创作角度和证据类型选择题材。' }}</p>
-          <dl v-if="selectedStrategy" class="plan">
-            <dt>读者</dt><dd>{{ selectedStrategy.reader }}</dd>
-            <dt>角度</dt><dd>{{ selectedStrategy.angle }}</dd>
-            <dt>行文</dt><dd>{{ selectedStrategy.narrative }}</dd>
-            <dt>证据</dt><dd>{{ selectedStrategy.evidence }}</dd>
-            <dt>配图</dt><dd>{{ selectedStrategy.images }}</dd>
-            <dt>适用格式</dt><dd>{{ selectedStrategy.applicableFormats.map(id => labels[id] || id).join('、') || '按证据选择' }}</dd>
-          </dl>
-        </el-form-item>
       </template>
+      <el-form-item label="题材策略">
+        <el-select v-model="form.topic" :loading="loadingTopics">
+          <el-option value="" label="自动判断（按选题关键词与证据类型，并记录置信度）" />
+          <el-option v-for="item in topicStrategies" :key="item.id" :value="item.id" :label="item.label" />
+        </el-select>
+        <p class="hint">{{ selectedStrategy?.editorialGoal || '由服务端按选题、创作角度和证据类型自动选择题材，人工指定优先并冻结进本次 Run。' }}</p>
+        <dl v-if="selectedStrategy" class="plan">
+          <dt>读者</dt><dd>{{ selectedStrategy.reader }}</dd>
+          <dt>角度</dt><dd>{{ selectedStrategy.angle }}</dd>
+          <dt>行文</dt><dd>{{ selectedStrategy.narrative }}</dd>
+          <dt>证据</dt><dd>{{ selectedStrategy.evidence }}</dd>
+          <dt>配图</dt><dd>{{ selectedStrategy.images }}</dd>
+          <dt>适用格式</dt><dd>{{ selectedStrategy.applicableFormats.map(id => labels[id] || id).join('、') || '按证据选择' }}</dd>
+          <dt>避坑</dt><dd>{{ selectedStrategy.forbidden.join('、') }}</dd>
+        </dl>
+      </el-form-item>
       <el-form-item label="文章格式">
         <el-select v-model="form.formatProfile" clearable placeholder="根据选题和证据自动判断" :loading="loadingFormats">
           <el-option v-for="profile in formats" :key="profile.id" :value="profile.id" :label="labels[profile.id] || profile.id" />
@@ -148,7 +148,7 @@ const loadFormats = async () => {
 };
 
 const loadStrategies = async () => {
-  if (!props.decision && !topicStrategies.value.length && !loadingTopics.value) {
+  if (!topicStrategies.value.length && !loadingTopics.value) {
     loadingTopics.value = true;
     try {
       topicStrategies.value = (await listArticleTopicStrategies()).data || [];
@@ -203,7 +203,8 @@ const submit = async () => {
     // 雷达启动只带决策编号与可选编辑参数，不允许用表单内容覆盖冻结来源。
     const { data } = props.decision
       ? await launchArticleFromDecision(props.decision.id, {
-        formatProfile: input.formatProfile, selector: input.selector, supplementarySources: input.supplementarySources
+        formatProfile: input.formatProfile, topic: input.topic, selector: input.selector,
+        supplementarySources: input.supplementarySources
       })
       : await createArticleProductionRun(props.project!.id, input);
     if (!data?.projectId) return modal.msgWarning('未返回生产回执，请先核对运行历史');

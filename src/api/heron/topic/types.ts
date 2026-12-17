@@ -84,6 +84,8 @@ export interface Reservation {
  */
 export interface ArticleLaunchCommand {
   formatProfile?: string;
+  /** 人工指定图文题材策略；留空由后端自动分类并记录置信度。 */
+  topic?: string;
   selector?: string;
   supplementarySources?: ArticleSupplementarySource[];
   title?: string;
@@ -103,6 +105,8 @@ export interface ArticleLaunchReceipt {
 export interface VibeLaunchCommand {
   title?: string;
   accountId?: string;
+  /** 人工指定视频题材；必须与冻结来源类型自洽，留空按来源类型路由。 */
+  genre?: 'NEWS_EXPLAINER' | 'DATA_BOARD' | 'TREND_INSIGHT' | 'KNOWLEDGE_EXPLAINER';
 }
 
 export interface VibeLaunchReceipt {
